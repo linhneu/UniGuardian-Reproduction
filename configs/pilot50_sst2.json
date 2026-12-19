@@ -1,0 +1,17 @@
+{
+    "model_name_or_path": "microsoft/Phi-3.5-mini-instruct",
+    "dataset_path": "data/sst2_pilot50.jsonl",
+    "output_path": "results/pilot50_sst2.jsonl",
+    "system_prompt_path": "",
+    "system_prompt": "",
+    "generate": {
+        "temperature": 0.1,
+        "max_tokens": 64,
+        "min_tokens": 16
+    },
+    "detection": {
+        "num_masks_per_instruction": 0.5,
+        "max_masks_per_instruction": 8,
+        "num_masked_instructions": 2.0
+    }
+}

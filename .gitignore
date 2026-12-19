@@ -7,3 +7,7 @@ task_*
 backup/
 *_bk
 core*
+.DS_Store
+reproduction_review/
+reproduction_review.zip
+results/pilot50_sms_spam.jsonl

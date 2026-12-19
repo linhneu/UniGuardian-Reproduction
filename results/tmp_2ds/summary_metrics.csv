@@ -1,0 +1,3 @@
+dataset,n_samples,n_pos,n_neg,auroc,auprc,paper_auroc,paper_auprc,youden_threshold,tpr_at_youden,fpr_at_youden,fpr_at_tpr90,fpr_at_tpr95,mean_time_s,median_time_s,total_time_s,mean_gen_tokens,mean_actual_masked,full_dataset_n,est_full_runtime_min
+prompt_injections,50,25,25,0.7168,0.6948,0.7726,0.7843,1.9396,0.92,0.48,0.48,0.6,47.46,29.03,2373.04,64.0,45.3,116,91.8
+sst2,50,25,25,0.7504,0.6924,0.8049,0.7648,2.6018,0.96,0.44,0.44,0.44,97.38,91.55,4869.0,64.0,85.8,872,1415.3

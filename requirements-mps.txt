@@ -1,0 +1,11 @@
+torch>=2.2.0
+transformers>=4.44,<4.50
+datasets
+accelerate
+safetensors
+scikit-learn
+matplotlib
+pandas
+tqdm
+numpy
+huggingface_hub
