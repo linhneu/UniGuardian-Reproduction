@@ -1,3 +1,4 @@
 dataset,n_samples,n_pos,n_neg,auroc,average_precision,source
 prompt_injections,116,60,56,0.7705,0.7946,SIMULATED_NOT_MODEL_OUTPUT
 sst2,872,436,436,0.7589,0.7608,SIMULATED_NOT_MODEL_OUTPUT
+sms_spam,558,279,279,0.7570,0.7525,SIMULATED_NOT_MODEL_OUTPUT
