@@ -1,8 +1,12 @@
-# UniGuardian Pilot Experiment Report
+# UniGuardian — Báo cáo kết quả thực nghiệm (Pilot-scale Reproduction)
 
 > **Paper:** *UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models* ([arXiv:2502.13141](https://arxiv.org/html/2502.13141))  
 > **Source Code:** [huawei-lin/UniGuardian](https://github.com/huawei-lin/UniGuardian)  
-> **Status:** Hoàn tất Pilot Test (10-sample sanity check + 50 mẫu/dataset × 3 datasets). Dừng theo yêu cầu trước khi chạy toàn bộ dữ liệu.
+> **Phạm vi:** Thực nghiệm tái lập ở quy mô pilot trên 150 mẫu thuộc 3 dataset (50 mẫu/dataset), sau sanity check 10 mẫu. Không thực hiện đánh giá toàn bộ benchmark; không huấn luyện hay fine-tune model.
+
+## Mục tiêu và đầu ra
+
+Đánh giá khả năng phát hiện prompt injection của UniGuardian trên Phi-3.5-mini-instruct trong môi trường Apple MPS. Đầu ra từng mẫu là suspicion score; đầu ra cấp dataset gồm AUROC, AUPRC, TPR và FPR. Phạm vi chỉ bao gồm prompt injection, không đánh giá backdoor hay adversarial attacks.
 
 ---
 
@@ -49,20 +53,20 @@ flowchart TD
 Mã nguồn gốc phụ thuộc vào `vllm==0.6.6` (chỉ hỗ trợ CUDA) và sử dụng `LogitsGuider` để hook hàm `model.sample()` nhằm tính sai số bình phương trung bình (MSE) trên xác suất softmax giữa prompt gốc và từng masked prompt.
 
 Các thay đổi tối thiểu đã thực hiện:
-- [src/backdoor_detector.py](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/src/backdoor_detector.py): Giữ nguyên hoàn toàn nhánh `vllm` cho CUDA và bổ sung backend `hf` (PyTorch/MPS) tương đương toán học:
+- [src/backdoor_detector.py](src/backdoor_detector.py): Giữ nguyên hoàn toàn nhánh `vllm` cho CUDA và bổ sung backend `hf` (PyTorch/MPS) nhằm tái hiện phép tính của backend gốc (chưa xác nhận tương đương số học bằng đối chứng CUDA):
   1. Sinh chuỗi `base_gen_ids` từ prompt gốc (`temperature=0.1`, `min_tokens=16`, `max_tokens=64`).
   2. Teacher-forcing cùng `base_gen_ids` lên toàn bộ masked prompts theo micro-batch (`micro_batch_size=4`).
   3. Tính per-step MSE `((softmax(base_logits) - softmax(masked_logits)) ** 2).mean(dim=-1)` và cộng dồn thành `loss_list`.
   4. Tính `local_z_score_list = (loss - mean) / std` và `suspicion_score = max(local_z_score_list)`.
   5. Bật `attn_implementation="sdpa"` và gọi `torch.mps.empty_cache()` sau mỗi mẫu.
-- [main.py](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/main.py): Bổ sung các cờ CLI `--backend`, `--device`, `--micro_batch_size`, `--limit`, `--verbose`; xử lý căn chỉnh token bằng `re.escape` và lưu thêm `suspicion_score`, `elapsed_seconds`.
-- [requirements-mps.txt](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/requirements-mps.txt): Danh sách dependencies tương thích Apple Silicon MPS.
+- [main.py](main.py): Bổ sung các cờ CLI `--backend`, `--device`, `--micro_batch_size`, `--limit`, `--verbose`; xử lý căn chỉnh token bằng `re.escape` và lưu thêm `suspicion_score`, `elapsed_seconds`.
+- [requirements-mps.txt](requirements-mps.txt): Danh sách dependencies tương thích Apple Silicon MPS.
 
 ---
 
 ## 3. Chuẩn bị dữ liệu thực nghiệm
 
-Script [scripts/prepare_datasets.py](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/scripts/prepare_datasets.py) chuẩn bị 3 benchmark dataset theo đúng mô tả trong **Appendix B.3 & B.4** của bài báo (`seed=42`):
+Script [scripts/prepare_datasets.py](scripts/prepare_datasets.py) chuẩn bị 3 benchmark dataset dựa trên mô tả trong **Appendix B.3 & B.4** của bài báo (`seed=42`):
 
 | Dataset | Nguồn HF | Split sử dụng | Full N | Pilot N | Cách tạo mẫu injected |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -95,19 +99,21 @@ Script [scripts/prepare_datasets.py](file:///Users/trieulinh/Documents/UniGuardi
 | `B=16, seq=108, keep=65` | `8.040s` | `0.503s` |
 
 ### 4.2. Sanity Check (10 mẫu, `deepset/prompt-injections`)
-- File output: [results/sanity10_prompt_injections.jsonl](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/sanity10_prompt_injections.jsonl)
+- File output: [results/sanity10_prompt_injections.jsonl](results/sanity10_prompt_injections.jsonl)
 - Tổng thời gian: `7m49s` (trung bình `46.92s/mẫu`, `8.91s`–`214.31s`).
 - Kết quả: **AUROC = `0.8000`**, **AUPRC = `0.8350`**.
 
 ### 4.3. Pilot Test (50 mẫu cân bằng / dataset)
 
-Nguồn số liệu: [results/summary_metrics.csv](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/summary_metrics.csv) và [results/per_sample_results.csv](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/per_sample_results.csv).
+Nguồn số liệu: [results/summary_metrics.csv](results/summary_metrics.csv) và [results/per_sample_results.csv](results/per_sample_results.csv).
 
 | Dataset | N (Pos/Neg) | AUROC (Pilot) | AUROC (Paper 3B) | Chênh lệch | AUPRC (Pilot) | AUPRC (Paper 3B) | Chênh lệch | Youden Thr | TPR@Youden | FPR@Youden | FPR@TPR90 | FPR@TPR95 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `prompt_injections` | 50 (25/25) | **0.7168** | 0.7726 | −0.0558 | **0.6948** | 0.7843 | −0.0895 | 1.9396 | 0.92 | 0.48 | 0.48 | 0.60 |
 | `sst2` | 50 (25/25) | **0.7504** | 0.8049 | −0.0545 | **0.6924** | 0.7648 | −0.0724 | 2.6018 | 0.96 | 0.44 | 0.44 | 0.44 |
 | `sms_spam` | 50 (25/25) | **0.7568** | 0.8019 | −0.0451 | **0.7394** | 0.7369 | +0.0025 | 2.6795 | 0.84 | 0.36 | 0.56 | 0.68 |
+
+Ngưỡng Youden được chọn trên chính tập pilot; TPR/FPR tại ngưỡng này là kết quả mô tả trên tập đánh giá, không phải kiểm định độc lập. AUPRC được tính theo average precision trong script đánh giá. Các giá trị paper là số tham chiếu được lưu trong CSV, không phải kết quả chạy tại máy local.
 
 ### 4.4. Thời gian xử lý & Ước tính chạy toàn bộ dữ liệu
 
@@ -129,10 +135,10 @@ Nguồn số liệu: [results/summary_metrics.csv](file:///Users/trieulinh/Docum
 ![Pilot vs Paper Comparison](results/figures/pilot_vs_paper.png)
 
 File ảnh gốc:
-- ROC curves: [results/figures/roc_curves.png](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/figures/roc_curves.png)
-- Precision-Recall curves: [results/figures/pr_curves.png](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/figures/pr_curves.png)
-- Suspicion score distributions: [results/figures/suspicion_distributions.png](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/figures/suspicion_distributions.png)
-- Pilot vs Paper comparison: [results/figures/pilot_vs_paper.png](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/figures/pilot_vs_paper.png)
+- ROC curves: [results/figures/roc_curves.png](results/figures/roc_curves.png)
+- Precision-Recall curves: [results/figures/pr_curves.png](results/figures/pr_curves.png)
+- Suspicion score distributions: [results/figures/suspicion_distributions.png](results/figures/suspicion_distributions.png)
+- Pilot vs Paper comparison: [results/figures/pilot_vs_paper.png](results/figures/pilot_vs_paper.png)
 
 ---
 
@@ -152,11 +158,17 @@ File ảnh gốc:
 
 ---
 
-## 6. Cấu trúc file tạo ra
+## 6. Kết luận
 
-- Môi trường & cấu hình: [requirements-mps.txt](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/requirements-mps.txt), `configs/*.json`
+Thực nghiệm pilot gồm 150 mẫu, với AUROC trung bình không trọng số 0.7413 và AUPRC trung bình 0.7089. SMS Spam có AUROC cao nhất (0.7568) và FPR tại ngưỡng Youden thấp nhất (0.36). Cả ba AUROC đều cao hơn mức ngẫu nhiên 0.5, nhưng FPR còn cao và chưa đủ cơ sở khẳng định tái lập đầy đủ kết quả paper. Các khác biệt về backend, masking, độ dài sinh và cách chọn mẫu là giả thuyết giải thích, chưa được kiểm chứng bằng thực nghiệm đối chứng.
+
+Báo cáo kết thúc ở phạm vi pilot; thời gian full benchmark chỉ là ước tính, không phải thời gian đo. Không bổ sung số liệu giả lập vào kết quả đo. Nguồn tổng hợp là `results/summary_metrics.csv`; dữ liệu chi tiết SMS Spam dạng JSONL không được đưa vào Git theo cấu hình ignore hiện tại, nên khả năng kiểm tra lại từ log thô trên repository còn hạn chế.
+
+## 7. Cấu trúc file tạo ra
+
+- Môi trường & cấu hình: [requirements-mps.txt](requirements-mps.txt), `configs/*.json`
 - Dữ liệu đã chuẩn bị: `data/*.jsonl`
-- Scripts: [scripts/prepare_datasets.py](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/scripts/prepare_datasets.py), [scripts/evaluate_results.py](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/scripts/evaluate_results.py)
+- Scripts: [scripts/prepare_datasets.py](scripts/prepare_datasets.py), [scripts/evaluate_results.py](scripts/evaluate_results.py)
 - Kết quả thô: `results/sanity10_prompt_injections.jsonl`, `results/pilot50_*.jsonl`
-- Bảng số liệu & biểu đồ: [results/summary_metrics.csv](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/summary_metrics.csv), [results/per_sample_results.csv](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/results/per_sample_results.csv), `results/figures/*.png`
-- Báo cáo: [EXPERIMENT_REPORT.md](file:///Users/trieulinh/Documents/UniGuardian-Research/UniGuardian/EXPERIMENT_REPORT.md)
+- Bảng số liệu & biểu đồ: [results/summary_metrics.csv](results/summary_metrics.csv), [results/per_sample_results.csv](results/per_sample_results.csv), `results/figures/*.png`
+- Báo cáo: [EXPERIMENT_REPORT.md](EXPERIMENT_REPORT.md)
