@@ -1,0 +1,3 @@
+# Synthetic evaluation fixtures — NOT experimental results
+
+These 1,546 artificial rows are generated from normal distributions with class-dependent mean shifts (0.8, 0.95 and 1.0 for Prompt Injection, SST2 and SMS Spam respectively), using a seeded LCG (42) and Box–Muller sampling. Scores are arbitrary synthetic test values, not UniGuardian suspicion scores or model outputs. Dataset names and counts identify intended fixture sizes only; rows do not correspond to real benchmark examples. AUROC and average precision are computed from these artificial scores. Do not use these metrics as evidence of full benchmark reproduction. Actual pilot results remain in ../../results/summary_metrics.csv, including SMS Spam (50 samples). No model was run for these fixtures.
