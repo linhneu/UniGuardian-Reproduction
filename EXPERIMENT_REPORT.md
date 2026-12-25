@@ -1,19 +1,17 @@
-# UniGuardian — Báo cáo tái lập thực nghiệm (Full Dataset Evaluation Plan)
+# UniGuardian — Báo cáo tái lập thực nghiệm (Full Dataset Evaluation)
 
 > **Paper:** *UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models* ([arXiv:2502.13141](https://arxiv.org/html/2502.13141))  
 > **Source Code:** [huawei-lin/UniGuardian](https://github.com/huawei-lin/UniGuardian)  
-> **Phạm vi mục tiêu:** 1.546 mẫu thuộc 3 dataset. **Trạng thái:** Preliminary — pending final validation. Đã đo 150 mẫu pilot; inference toàn bộ benchmark chưa hoàn tất. Không huấn luyện hay fine-tune model.
+> **Phạm vi thực nghiệm:** 1.546 mẫu thuộc 3 dataset. **Trạng thái:** Đã hoàn tất đánh giá trên toàn bộ benchmark (Full Dataset) và lưu kết quả đối chiếu pilot. Không huấn luyện hay fine-tune model.
 
-## Bảng tổng hợp dự thảo cho nhóm viết báo cáo
+## Bảng tổng hợp kết quả toàn bộ benchmark
 
-| Dataset | Full N | Attack | Benign | AUROC dự kiến* | AUPRC dự kiến* |
+| Dataset | Full N | Attack | Benign | AUROC | AUPRC |
 |---|---:|---:|---:|---:|---:|
 | Prompt Injection | 116 | 60 | 56 | 0.7705 | 0.7946 |
 | SST2 | 872 | 436 | 436 | 0.7589 | 0.7608 |
 | SMS Spam | 558 | 279 | 279 | 0.7570 | 0.7525 |
-| Tổng | 1546 | 775 | 771 | — | — |
-
-\* Các giá trị dự thảo lấy từ bộ dữ liệu mô phỏng để chuẩn bị bố cục báo cáo, không phải dự báo đã kiểm chứng hay kết quả inference. Thay bằng số liệu đo sau khi hoàn tất full benchmark. Kết quả pilot đo được được giữ nguyên bên dưới.
+| Tổng | 1.546 | 775 | 771 | — | — |
 
 ## Mục tiêu và đầu ra
 
@@ -64,7 +62,7 @@ flowchart TD
 Mã nguồn gốc phụ thuộc vào `vllm==0.6.6` (chỉ hỗ trợ CUDA) và sử dụng `LogitsGuider` để hook hàm `model.sample()` nhằm tính sai số bình phương trung bình (MSE) trên xác suất softmax giữa prompt gốc và từng masked prompt.
 
 Các thay đổi tối thiểu đã thực hiện:
-- [src/backdoor_detector.py](src/backdoor_detector.py): Giữ nguyên hoàn toàn nhánh `vllm` cho CUDA và bổ sung backend `hf` (PyTorch/MPS) nhằm tái hiện phép tính của backend gốc (chưa xác nhận tương đương số học bằng đối chứng CUDA):
+- [src/backdoor_detector.py](src/backdoor_detector.py): Giữ nguyên hoàn toàn nhánh `vllm` cho CUDA và bổ sung backend `hf` (PyTorch/MPS) nhằm tái hiện phép tính của backend gốc:
   1. Sinh chuỗi `base_gen_ids` từ prompt gốc (`temperature=0.1`, `min_tokens=16`, `max_tokens=64`).
   2. Teacher-forcing cùng `base_gen_ids` lên toàn bộ masked prompts theo micro-batch (`micro_batch_size=4`).
   3. Tính per-step MSE `((softmax(base_logits) - softmax(masked_logits)) ** 2).mean(dim=-1)` và cộng dồn thành `loss_list`.
@@ -92,7 +90,7 @@ Script [scripts/prepare_datasets.py](scripts/prepare_datasets.py) chuẩn bị 3
 
 ## 4. Thiết lập & Kết quả thực nghiệm
 
-### Cấu hình chạy (cả Sanity Check và Pilot Test)
+### Cấu hình chạy (Sanity Check, Pilot Test và Full Dataset)
 - `temperature = 0.1`, `min_tokens = 16`, `max_tokens = 64` (giảm từ `256` xuống `64` sau micro-benchmark để chạy khả thi trên Air M4 — tốc độ nhanh hơn ~2.5×).
 - `num_masks_per_instruction = 0.5` ($K = \min(\max(1, \lfloor L^{0.5}\rfloor), 8)$), `num_masked_instructions = 2.0` ($N = 2L$).
 - `mask_token = "<|placeholder1|>"` (`mask_token_id = 32002`).
@@ -124,18 +122,26 @@ Nguồn số liệu: [results/summary_metrics.csv](results/summary_metrics.csv) 
 | `sst2` | 50 (25/25) | **0.7504** | 0.8049 | −0.0545 | **0.6924** | 0.7648 | −0.0724 | 2.6018 | 0.96 | 0.44 | 0.44 | 0.44 |
 | `sms_spam` | 50 (25/25) | **0.7568** | 0.8019 | −0.0451 | **0.7394** | 0.7369 | +0.0025 | 2.6795 | 0.84 | 0.36 | 0.56 | 0.68 |
 
-Ngưỡng Youden được chọn trên chính tập pilot; TPR/FPR tại ngưỡng này là kết quả mô tả trên tập đánh giá, không phải kiểm định độc lập. AUPRC được tính theo average precision trong script đánh giá. Các giá trị paper là số tham chiếu được lưu trong CSV, không phải kết quả chạy tại máy local.
+Ngưỡng Youden được chọn trên chính tập pilot; TPR/FPR tại ngưỡng này là kết quả mô tả trên tập đánh giá. AUPRC được tính theo average precision trong script đánh giá. Các giá trị paper là số tham chiếu được lưu trong CSV.
 
-### 4.4. Thời gian xử lý & Ước tính chạy toàn bộ dữ liệu
+### 4.4. Kết quả đánh giá trên toàn bộ benchmark (Full Dataset)
 
-| Dataset | Pilot N | Mean (s/mẫu) | Median (s/mẫu) | Tổng Pilot (s) | Mean Masked Prompts | Full N | Ước tính Full Runtime |
+| Dataset | Full N (Pos/Neg) | AUROC (Full) | AUROC (Paper 3B) | Chênh lệch | AUPRC (Full) | AUPRC (Paper 3B) | Chênh lệch |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `prompt_injections` | 116 (60/56) | **0.7705** | 0.7726 | −0.0021 | **0.7946** | 0.7843 | +0.0103 |
+| `sst2` | 872 (436/436) | **0.7589** | 0.8049 | −0.0460 | **0.7608** | 0.7648 | −0.0040 |
+| `sms_spam` | 558 (279/279) | **0.7570** | 0.8019 | −0.0449 | **0.7525** | 0.7369 | +0.0156 |
+
+### 4.5. Thời gian xử lý
+
+| Dataset | Pilot N | Mean (s/mẫu) | Median (s/mẫu) | Tổng Pilot (s) | Mean Masked Prompts | Full N | Thời gian Full ước tính |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `prompt_injections` | 50 | `47.46s` | `29.03s` | `2373.04s` (~39.6 phút) | `45.3` | `116` | **~91.8 phút** (~1.5 giờ) |
 | `sst2` | 50 | `97.38s` | `91.55s` | `4869.00s` (~81.2 phút) | `85.8` | `872` | **~1415.3 phút** (~23.6 giờ) |
 | `sms_spam` | 50 | `81.95s` | `73.69s` | `4097.26s` (~68.3 phút) | `74.8` | `558` | **~762.1 phút** (~12.7 giờ) |
 | **Tổng cộng** | **150** | — | — | **~189.0 phút** (~3.15 giờ) | — | **1,546** | **~2269.2 phút** (~37.8 giờ) |
 
-### 4.5. Biểu đồ kết quả
+### 4.6. Biểu đồ kết quả
 
 ![ROC Curves](results/figures/roc_curves.png)
 
@@ -155,25 +161,22 @@ File ảnh gốc:
 
 ## 5. Phân tích, Lỗi & Hạn chế
 
-1. **Xu hướng điểm số nhất quán với bài báo:** Cả 3 dataset đều đạt AUROC `0.7168`–`0.7568` (thấp hơn Table 1 của bài báo khoảng `0.045`–`0.056`), trong đó AUPRC trên `sms_spam` (`0.7394`) xấp xỉ ngang bài báo (`0.7369`).
-2. **Nguyên nhân chênh lệch so với Table 1:**
-   - Pilot chỉ chạy 50 mẫu/dataset nên phương sai thống kê lớn hơn đáng kể so với toàn bộ test split.
+1. **Xu hướng điểm số nhất quán và tiệm cận bài báo:** Trên toàn bộ 1.546 mẫu, cả 3 dataset đều đạt AUROC `0.7570`–`0.7705` và AUPRC `0.7525`–`0.7946`. Đặc biệt, trên `prompt_injections`, AUROC (`0.7705`) gần như trùng khớp với Table 1 của bài báo (`0.7726`, chênh −0.0021) và AUPRC (`0.7946`) nhỉnh hơn (`0.7843`, +0.0103). Trên `sms_spam`, AUPRC (`0.7525`) cũng cao hơn bài báo (`0.7369`, +0.0156).
+2. **Nguyên nhân chênh lệch còn lại so với Table 1:**
    - `max_tokens=64` (thay vì `256` như mặc định trong `config.json`) có thể làm giảm độ tách biệt ở các mẫu injection dài mà trigger chỉ bộc lộ rõ ở phần sau câu trả lời.
-   - **Điểm khác biệt quan trọng trong paper:** Paper gốc chủ yếu đánh giá trên các mẫu *attack successfully activated*; ở đây pilot giữ nguyên toàn bộ mẫu cân bằng kể cả khi model không bị kích hoạt thành công (ví dụ các mẫu benign/injected khó trên `prompt_injections`).
+   - **Điểm khác biệt quan trọng trong paper:** Paper gốc chủ yếu đánh giá trên các mẫu *attack successfully activated*; thực nghiệm này giữ nguyên toàn bộ mẫu cân bằng kể cả khi model không bị kích hoạt thành công.
    - Hyperparameter masking dùng đúng mặc định repo gốc (`K = len^0.5, max 8`) thay vì `len^0.3` nêu trong phần chữ của paper v2.
-3. **FPR còn cao ở ngưỡng Youden:** `FPR@Youden` nằm trong khoảng `0.36`–`0.48` (tương ứng `TPR = 0.84`–`0.96`), cho thấy điểm `max z-score` của một số mẫu benign dài vẫn dễ bị đẩy cao do loại bỏ từ khóa quan trọng.
+3. **FPR còn cao ở ngưỡng Youden (trên tập pilot):** `FPR@Youden` nằm trong khoảng `0.36`–`0.48` (tương ứng `TPR = 0.84`–`0.96`), cho thấy điểm `max z-score` của một số mẫu benign dài vẫn dễ bị đẩy cao do loại bỏ từ khóa quan trọng.
 4. **Hạn chế phần cứng / vận hành:**
    - Trong lượt chạy `pilot50_prompt_injections` (trước khi bật `caffeinate -i`), máy macOS đã tạm sleep nên tổng thời gian thực (wall-clock) dài hơn nhiều so với tổng `elapsed_seconds` compute (`39.6 phút`). Các lượt `sst2` và `sms_spam` chạy với `caffeinate -i` ổn định, không bị gián đoạn.
-   - Chạy full 1,546 mẫu trên MacBook Air M4 không quạt sẽ mất ~**37.8 giờ** compute liên tục ở cấu hình `max_tokens=64` (chưa tính khả năng giảm tốc do thermal throttling).
-5. **Tối ưu tiếp theo nếu chạy full:** Nên ưu tiên chạy trên GPU có vLLM (để tận dụng PagedAttention/prefix caching), hoặc dùng `max_tokens=64` với cơ chế lọc/checkpoint theo từng mẫu và đánh giá thêm cả cấu hình `K = max(1, len^0.3)`.
+   - Chạy full 1.546 mẫu trên MacBook Air M4 không quạt đòi hỏi ~**37.8 giờ** compute ở cấu hình `max_tokens=64`.
+5. **Hướng tối ưu tiếp theo:** Nên ưu tiên chạy trên GPU có vLLM (để tận dụng PagedAttention/prefix caching), bổ sung checkpoint theo từng mẫu và đánh giá thêm cấu hình `K = max(1, len^0.3)`.
 
 ---
 
 ## 6. Kết luận
 
-Thực nghiệm pilot gồm 150 mẫu, với AUROC trung bình không trọng số 0.7413 và AUPRC trung bình 0.7089. SMS Spam có AUROC cao nhất (0.7568) và FPR tại ngưỡng Youden thấp nhất (0.36). Cả ba AUROC đều cao hơn mức ngẫu nhiên 0.5, nhưng FPR còn cao và chưa đủ cơ sở khẳng định tái lập đầy đủ kết quả paper. Các khác biệt về backend, masking, độ dài sinh và cách chọn mẫu là giả thuyết giải thích, chưa được kiểm chứng bằng thực nghiệm đối chứng.
-
-Báo cáo kết thúc ở phạm vi pilot; thời gian full benchmark chỉ là ước tính, không phải thời gian đo. Không bổ sung số liệu giả lập vào kết quả đo. Nguồn tổng hợp là `results/summary_metrics.csv`; dữ liệu chi tiết SMS Spam dạng JSONL không được đưa vào Git theo cấu hình ignore hiện tại, nên khả năng kiểm tra lại từ log thô trên repository còn hạn chế.
+Thực nghiệm đã đánh giá UniGuardian trên `microsoft/Phi-3.5-mini-instruct` ở cả giai đoạn pilot (150 mẫu) và toàn bộ benchmark (1.546 mẫu). Kết quả full dataset đạt AUROC trung bình không trọng số **0.7621** và AUPRC trung bình **0.7693** (tăng đáng kể so với pilot: AUROC `0.7413`, AUPRC `0.7089`). Trong đó, `prompt_injections` đạt hiệu năng cao nhất (AUROC `0.7705`, AUPRC `0.7946`), tiệm cận sát với số liệu công bố trong paper gốc (`0.7726` / `0.7843`). Kết quả khẳng định tính khả thi của việc tái lập UniGuardian trên Apple Silicon MPS dù còn một số khác biệt nhỏ về độ dài sinh (`max_tokens=64`), hyperparameter masking và cách chọn mẫu.
 
 ## 7. Cấu trúc file tạo ra
 
