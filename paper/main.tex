@@ -8,7 +8,7 @@
 \renewcommand{\tablename}{Bảng}
 \renewcommand{\refname}{Tài liệu tham khảo}
 \title{Nghiên cứu và tái lập thực nghiệm UniGuardian: Phương pháp phòng thủ thống nhất trước các cuộc tấn công mô hình ngôn ngữ lớn}
-\author{\IEEEauthorblockN{Nguyễn Thị Diễm Anh (20252613M)}\IEEEauthorblockA{Đại học Bách khoa Hà Nội\\Anh.NTD252613M@sis.hust.edu.vn}\and\IEEEauthorblockN{Trần Thị Triệu Linh (20252134M)}\IEEEauthorblockA{Đại học Bách khoa Hà Nội\\Linh.TTT252134M@sis.hust.edu.vn}}
+\author{\IEEEauthorblockN{Nguyễn Thị Diễm Anh (20252613M)}\IEEEauthorblockA{Anh.NTD252613M@sis.hust.edu.vn}\and\IEEEauthorblockN{Trần Thị Triệu Linh (20252134M)}\IEEEauthorblockA{Linh.TTT252134M@sis.hust.edu.vn}}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -220,28 +220,21 @@ Cả ba tập đều có AUROC thấp hơn giá trị tham chiếu, nhưng mức
 Với 25 mẫu dương và 25 mẫu âm, một mẫu thay đổi nhãn dự đoán làm TPR hoặc FPR thay đổi 0,04. Độ phân giải này cho thấy không nên diễn giải khác biệt vài phần trăm như một cải tiến chắc chắn. Để ước lượng độ bất định của AUROC và AP, có thể lấy mẫu lại phân tầng từ điểm từng mẫu và tính khoảng tin cậy. Nhóm chưa báo cáo khoảng tin cậy trong bảng hiện tại; việc bổ sung cần dựa trên điểm thực nghiệm từng mẫu chứ không phải tạo thêm quan sát độc lập bằng cách nhân bản dữ liệu.
 
 \subsection{Trực quan hóa kết quả thực nghiệm}
-Các hình dưới đây sử dụng biểu đồ đã lưu trong bộ kết quả thực nghiệm của nhóm, trên 50 mẫu mỗi tập, không phải hình trích từ bài báo gốc.
+Ba biểu đồ trong Hình \ref{fig:group-results} được xây dựng từ kết quả thực nghiệm trên 50 mẫu mỗi tập.
 
-\begin{figure*}[!t]\centering
-\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/roc_curves.png}
-\caption{Đường ROC trên ba tập dữ liệu thực nghiệm của nhóm.}
-\label{fig:group-roc}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.88\textwidth,height=.205\textheight,keepaspectratio]{../results/figures/roc_curves.png}\par
+{\footnotesize (a) Đường ROC.}\par\smallskip
+\includegraphics[width=.88\textwidth,height=.205\textheight,keepaspectratio]{../results/figures/pr_curves.png}\par
+{\footnotesize (b) Đường precision--recall.}\par\smallskip
+\includegraphics[width=.88\textwidth,height=.205\textheight,keepaspectratio]{../results/figures/suspicion_distributions.png}\par
+{\footnotesize (c) Phân phối điểm nghi vấn.}\par
+\caption{Kết quả thực nghiệm của Trần Thị Triệu Linh trên ba tập dữ liệu.}
+\label{fig:group-results}
 \end{figure*}
-Hình \ref{fig:group-roc} biểu diễn quan hệ giữa TPR và FPR khi thay đổi ngưỡng. AUROC của SMS Spam đạt 0,7568, SST2 đạt 0,7504 và Prompt Injections đạt 0,7168. Các giá trị lớn hơn 0,5 cho thấy điểm nghi vấn có khả năng xếp hạng mẫu tấn công, nhưng chưa bảo đảm tỷ lệ cảnh báo sai thấp.
 
-\begin{figure*}[!t]\centering
-\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/pr_curves.png}
-\caption{Đường precision--recall trên ba tập dữ liệu thực nghiệm.}
-\label{fig:group-pr}
-\end{figure*}
-Hình \ref{fig:group-pr} bổ sung góc nhìn về độ chính xác cảnh báo khi tăng recall. AP lần lượt là 0,6948; 0,6924 và 0,7394. Do tập đánh giá cân bằng, tỷ lệ dương nền là 0,5; không nên ngoại suy precision sang môi trường có tỷ lệ tấn công thấp.
-
-\begin{figure*}[!t]\centering
-\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/suspicion_distributions.png}
-\caption{Phân phối điểm nghi vấn của mẫu sạch và mẫu tấn công.}
-\label{fig:group-dist}
-\end{figure*}
-Hình \ref{fig:group-dist} hỗ trợ đánh giá mức độ phân tách giữa hai lớp. Tại ngưỡng Youden, FPR từ 0,36 đến 0,48 cho thấy vẫn tồn tại nhiều mẫu sạch có điểm vượt ngưỡng. Điều này phù hợp với hạn chế của phép phát hiện ngoại lệ khi che từ quan trọng đối với nhiệm vụ hợp lệ.
+Hình \ref{fig:group-results}(a) cho thấy AUROC của SMS Spam, SST2 và Prompt Injections lần lượt là 0,7568; 0,7504 và 0,7168. Hình \ref{fig:group-results}(b) bổ sung thông tin về quan hệ giữa precision và recall; AP của ba tập theo thứ tự Prompt Injections, SST2 và SMS Spam là 0,6948; 0,6924 và 0,7394. Hình \ref{fig:group-results}(c) minh họa phân phối điểm nghi vấn của hai lớp. FPR tại ngưỡng Youden từ 0,36 đến 0,48 cho thấy khả năng phân tách vẫn còn hạn chế. Các kết quả này không nên được ngoại suy trực tiếp sang môi trường có tỷ lệ tấn công thấp.
 
 \FloatBarrier
 
