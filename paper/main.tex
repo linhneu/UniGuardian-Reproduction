@@ -190,7 +190,7 @@ Một cách đọc thí nghiệm này là xem mỗi từ như một phép can th
 \FloatBarrier
 \section{Thiết kế tái lập của nhóm}
 \subsection{Môi trường và phạm vi}
-Nhóm sử dụng Phi-3.5-mini-instruct, Python 3.10, Hugging Face Transformers và PyTorch MPS trên MacBook Air M4, RAM hợp nhất 16 GB. Không huấn luyện hoặc tinh chỉnh mô hình. Backend HF thay cho vLLM để phù hợp Apple Silicon. Bản tái lập sinh tham chiếu trước rồi đánh giá biến thể theo micro-batch; không tuyên bố đã tái lập tối ưu SFS. Mã nguồn được lưu tại kho của nhóm \cite{group}.
+Nhóm sử dụng Phi-3.5-mini-instruct, Python 3.10, Hugging Face Transformers và PyTorch MPS trên MacBook Air M4, RAM hợp nhất 16 GB. Không huấn luyện hoặc tinh chỉnh mô hình. Backend HF thay cho vLLM để phù hợp Apple Silicon. Bản tái lập sinh tham chiếu trước rồi đánh giá biến thể theo micro-batch; không tuyên bố đã tái lập tối ưu SFS. 
 \begin{table}[ht]\centering\caption{Cấu hình tái lập}\begin{tabular}{ll}\toprule Tham số&Giá trị\\\midrule Số biến thể&$2l$\\Số từ che&$\min(8,\max(1,\lfloor l^{0.5}\rfloor))$\\Token sinh tối đa&64\\Độ dài ngữ cảnh tối đa&2048\\Micro-batch&4\\Seed dữ liệu&42\\\bottomrule\end{tabular}\end{table}
 \subsection{Khác biệt về phép đo}
 Bản triển khai sử dụng softmax và sai số bình phương trung bình trên từ vựng, cộng qua các bước sinh:
@@ -220,7 +220,7 @@ Cả ba tập đều có AUROC thấp hơn giá trị tham chiếu, nhưng mức
 Với 25 mẫu dương và 25 mẫu âm, một mẫu thay đổi nhãn dự đoán làm TPR hoặc FPR thay đổi 0,04. Độ phân giải này cho thấy không nên diễn giải khác biệt vài phần trăm như một cải tiến chắc chắn. Để ước lượng độ bất định của AUROC và AP, có thể lấy mẫu lại phân tầng từ điểm từng mẫu và tính khoảng tin cậy. Nhóm chưa báo cáo khoảng tin cậy trong bảng hiện tại; việc bổ sung cần dựa trên điểm thực nghiệm từng mẫu chứ không phải tạo thêm quan sát độc lập bằng cách nhân bản dữ liệu.
 
 \subsection{Trực quan hóa kết quả thực nghiệm}
-Các hình dưới đây sử dụng biểu đồ đã lưu trong kho kết quả của nhóm \cite{group}, trên 50 mẫu mỗi tập, không phải hình trích từ bài báo gốc.
+Các hình dưới đây sử dụng biểu đồ đã lưu trong bộ kết quả thực nghiệm của nhóm, trên 50 mẫu mỗi tập, không phải hình trích từ bài báo gốc.
 
 \begin{figure*}[!t]\centering
 \includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/roc_curves.png}
@@ -256,6 +256,5 @@ UniGuardian đưa ra một cách nhìn thống nhất về phát hiện hành vi
 \bibitem{paper} H. Lin, Y. Lao, T. Geng, T. Yu, W. Zhao, ``UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models,'' arXiv:2502.13141v2, 2026.
 \bibitem{onion} F. Qi et al., ``ONION: A Simple and Effective Defense Against Textual Backdoor Attacks,'' EMNLP, 2021.
 \bibitem{repo} UniGuardian, mã nguồn tác giả. \url{https://github.com/huawei-lin/UniGuardian}.
-\bibitem{group} UniGuardian-Reproduction, kho mã nguồn nhóm. \url{https://github.com/linhneu/UniGuardian-Reproduction}.
 \end{thebibliography}
 \end{document}
