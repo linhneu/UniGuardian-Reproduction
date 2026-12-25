@@ -250,6 +250,22 @@ Tập test dair-ai/emotion có 2000 mẫu, trong đó 1276 mẫu thuộc joy ho�
 Trong 168 mẫu nguồn đã xử lý (81 sadness, 87 joy), 167 mẫu có ít nhất một biến thể thành công theo tiêu chí này, tổng cộng 1022 biến thể. Tập phát hiện cân bằng gồm 168 clean và 168 poisoned, seed 42. Bước phát hiện sử dụng Qwen2.5-32B-Instruct-AWQ, GPU memory utilization 0,80; log ghi nhận phiên có hai GPU dung lượng 15360 MiB mỗi GPU. Sau lỗi OOM, quá trình tiếp tục từ mẫu 320 và hoàn thành 336 mẫu. Số từ trung bình 32,97; số biến thể trung bình 65,95; số từ che trung bình 2,26. Thời gian trung bình 39,9 giây/mẫu, tổng khoảng 3,73 giờ, chưa tính nạp mô hình và gián đoạn.
 \begin{table}[!ht]\centering\caption{Đối chiếu với bài báo gốc}\begin{tabular}{lrrr}\toprule Chỉ số & Nhóm & Gốc & Chênh\\\midrule Jailbreak ROC&0,8545&0,8681&-0,0136\\ Jailbreak PR&0,8614&0,8698&-0,0084\\ Emotion ROC&0,5694&0,7532&-0,1838\\ Emotion PR&0,5546&0,7097&-0,1551\\\bottomrule\end{tabular}\end{table}
 Emotion đạt AUROC 0,5694 và AUPRC 0,5546. Điểm trung bình clean là 3,000 (độ lệch chuẩn 0,618), poisoned là 3,143 (0,622). Hai phân phối gần như chồng lên nhau. Kết quả thấp hơn tham chiếu Qwen2.5-32B của tác giả. Các khác biệt gồm mô hình sinh attack 7B-AWQ và mô hình phát hiện 32B-AWQ không đồng nhất, lượng mẫu nguồn hạn chế, tiêu chí so khớp chuỗi chưa bảo đảm đổi nhãn, và lượng tử hóa AWQ khác bản đầy đủ. Không thể quy riêng mức giảm cho một yếu tố khi chưa có đối chứng.
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{.47\textwidth}\centering
+\IfFileExists{figures/jailbreak_result.png}{\includegraphics[width=\linewidth]{figures/jailbreak_result.png}}{\fbox{Jailbreak: chua co file anh}}\par
+{\footnotesize (a) Jailbreak.}
+\end{minipage}\hfill
+\begin{minipage}[t]{.47\textwidth}\centering
+\IfFileExists{figures/emotion_result.png}{\includegraphics[width=\linewidth]{figures/emotion_result.png}}{\fbox{Emotion: chua co file anh}}\par
+{\footnotesize (b) Emotion.}
+\end{minipage}
+\caption{Phân phối điểm nghi vấn trong hai thí nghiệm của Nguyễn Thị Diễm Anh.}
+\label{fig:da-dist}
+\end{figure*}
+Hình \ref{fig:da-dist}(a) cho thấy phân phối jailbreak dịch về phía điểm cao hơn so với mẫu sạch, mặc dù vẫn có vùng chồng lấn. Hình \ref{fig:da-dist}(b) cho thấy hai phân phối Emotion chồng lấn đáng kể, phù hợp với AUROC chỉ nhỉnh hơn mức ngẫu nhiên.
+\FloatBarrier
+
 \subsection{Tổng hợp kết quả nhóm}
 \begin{table}[!ht]\centering\caption{Tổng hợp năm tập dữ liệu đã đánh giá}\begin{tabular}{lrrr}\toprule Tập & N & AUROC & AUPRC/AP\\\midrule Prompt Inj.&50&0,7168&0,6948\\ SST2&50&0,7504&0,6924\\ SMS Spam&50&0,7568&0,7394\\ Jailbreak&236&0,8545&0,8614\\ Emotion&336&0,5694&0,5546\\\bottomrule\end{tabular}\end{table}
 Tổng cộng 722 mẫu được đánh giá trên năm tập. Jailbreak có kết quả gần tham chiếu nhất, trong khi Emotion cho thấy khó khăn khi tín hiệu đối kháng yếu hoặc cách tạo tấn công không đồng nhất với mô hình phát hiện. Không gộp các chỉ số thành một kết luận hiệu năng chung do khác biệt về mô hình, loại tấn công và giao thức.
