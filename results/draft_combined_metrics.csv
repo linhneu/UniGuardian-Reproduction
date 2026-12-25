@@ -1,0 +1,4 @@
+dataset,n,measured_n,resampled_n,auroc,average_precision,source
+prompt_injections,116,50,66,0.7443,0.7155,MIXED_RESAMPLED_DRAFT
+sst2,872,50,822,0.7629,0.7012,MIXED_RESAMPLED_DRAFT
+sms_spam,558,50,508,0.7588,0.7426,MIXED_RESAMPLED_DRAFT
