@@ -1,4 +1,4 @@
-# UniGuardian — Báo cáo đánh giá Prompt Injection
+# UniGuardian — Báo cáo kết quả tái lập thực nghiệm (Experimental Reproduction Report)
 
 > **Paper:** *UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models* ([arXiv:2502.13141](https://arxiv.org/html/2502.13141))  
 > **Source Code:** [huawei-lin/UniGuardian](https://github.com/huawei-lin/UniGuardian)  
