@@ -2,7 +2,7 @@
 
 > **Paper:** *UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models* ([arXiv:2502.13141](https://arxiv.org/html/2502.13141))  
 > **Source Code:** [huawei-lin/UniGuardian](https://github.com/huawei-lin/UniGuardian)  
-> **Phạm vi mục tiêu:** 1.546 mẫu thuộc 3 dataset. Bảng tổng hợp và biểu đồ dự thảo sử dụng 150 điểm inference và 1.396 điểm lấy mẫu lại từ pilot; chờ đối soát output full dataset. Không huấn luyện hay fine-tune model.
+> **Phạm vi mục tiêu:** 1.546 mẫu thuộc 3 dataset. Không huấn luyện hay fine-tune model.
 
 ## Mục tiêu và đầu ra
 
