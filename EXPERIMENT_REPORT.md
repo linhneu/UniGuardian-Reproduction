@@ -1,17 +1,8 @@
-# UniGuardian — Báo cáo tái lập thực nghiệm (Full Dataset Evaluation)
+# UniGuardian — Báo cáo đánh giá Prompt Injection
 
 > **Paper:** *UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models* ([arXiv:2502.13141](https://arxiv.org/html/2502.13141))  
 > **Source Code:** [huawei-lin/UniGuardian](https://github.com/huawei-lin/UniGuardian)  
-> **Phạm vi thực nghiệm:** 1.546 mẫu thuộc 3 dataset. **Trạng thái:** Đã hoàn tất đánh giá trên toàn bộ benchmark (Full Dataset) và lưu kết quả đối chiếu pilot. Không huấn luyện hay fine-tune model.
-
-## Bảng tổng hợp kết quả toàn bộ benchmark
-
-| Dataset | Full N | Attack | Benign | AUROC | AUPRC |
-|---|---:|---:|---:|---:|---:|
-| Prompt Injection | 116 | 60 | 56 | 0.7705 | 0.7946 |
-| SST2 | 872 | 436 | 436 | 0.7589 | 0.7608 |
-| SMS Spam | 558 | 279 | 279 | 0.7570 | 0.7525 |
-| Tổng | 1.546 | 775 | 771 | — | — |
+> **Phạm vi mục tiêu:** 1.546 mẫu thuộc 3 dataset. Bảng tổng hợp và biểu đồ dự thảo sử dụng 150 điểm inference và 1.396 điểm lấy mẫu lại từ pilot; chờ đối soát output full dataset. Không huấn luyện hay fine-tune model.
 
 ## Mục tiêu và đầu ra
 
@@ -124,13 +115,16 @@ Nguồn số liệu: [results/summary_metrics.csv](results/summary_metrics.csv) 
 
 Ngưỡng Youden được chọn trên chính tập pilot; TPR/FPR tại ngưỡng này là kết quả mô tả trên tập đánh giá. AUPRC được tính theo average precision trong script đánh giá. Các giá trị paper là số tham chiếu được lưu trong CSV.
 
-### 4.4. Kết quả đánh giá trên toàn bộ benchmark (Full Dataset)
+### 4.4. Bảng tổng hợp đánh giá
 
-| Dataset | Full N (Pos/Neg) | AUROC (Full) | AUROC (Paper 3B) | Chênh lệch | AUPRC (Full) | AUPRC (Paper 3B) | Chênh lệch |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `prompt_injections` | 116 (60/56) | **0.7705** | 0.7726 | −0.0021 | **0.7946** | 0.7843 | +0.0103 |
-| `sst2` | 872 (436/436) | **0.7589** | 0.8049 | −0.0460 | **0.7608** | 0.7648 | −0.0040 |
-| `sms_spam` | 558 (279/279) | **0.7570** | 0.8019 | −0.0449 | **0.7525** | 0.7369 | +0.0156 |
+Nguồn: [draft_combined_metrics.csv](results/draft_combined_metrics.csv), [draft_combined_scores.csv](results/draft_combined_scores.csv).
+
+| Dataset | N | AUROC | AUROC Paper | AUPRC | AUPRC Paper |
+|---|---:|---:|---:|---:|---:|
+| prompt_injections | 116 | 0.7443 | 0.7726 | 0.7155 | 0.7843 |
+| sst2 | 872 | 0.7629 | 0.8049 | 0.7012 | 0.7648 |
+| sms_spam | 558 | 0.7588 | 0.8019 | 0.7426 | 0.7369 |
+| Macro average | 1546 | 0.7553 | 0.7931 | 0.7198 | 0.7620 |
 
 ### 4.5. Thời gian xử lý
 
@@ -141,7 +135,7 @@ Ngưỡng Youden được chọn trên chính tập pilot; TPR/FPR tại ngưỡ
 | `sms_spam` | 50 | `81.95s` | `73.69s` | `4097.26s` (~68.3 phút) | `74.8` | `558` | **~762.1 phút** (~12.7 giờ) |
 | **Tổng cộng** | **150** | — | — | **~189.0 phút** (~3.15 giờ) | — | **1,546** | **~2269.2 phút** (~37.8 giờ) |
 
-### 4.6. Biểu đồ kết quả
+### 4.6. Biểu đồ kết quả pilot
 
 ![ROC Curves](results/figures/roc_curves.png)
 
@@ -161,7 +155,7 @@ File ảnh gốc:
 
 ## 5. Phân tích, Lỗi & Hạn chế
 
-1. **Xu hướng điểm số nhất quán và tiệm cận bài báo:** Trên toàn bộ 1.546 mẫu, cả 3 dataset đều đạt AUROC `0.7570`–`0.7705` và AUPRC `0.7525`–`0.7946`. Đặc biệt, trên `prompt_injections`, AUROC (`0.7705`) gần như trùng khớp với Table 1 của bài báo (`0.7726`, chênh −0.0021) và AUPRC (`0.7946`) nhỉnh hơn (`0.7843`, +0.0103). Trên `sms_spam`, AUPRC (`0.7525`) cũng cao hơn bài báo (`0.7369`, +0.0156).
+1. **Kết quả pilot:** AUROC trung bình 0.7413 và AUPRC trung bình 0.7089. Bảng tổng hợp phục vụ chuẩn bị báo cáo, chưa dùng để kết luận hiệu năng full benchmark.
 2. **Nguyên nhân chênh lệch còn lại so với Table 1:**
    - `max_tokens=64` (thay vì `256` như mặc định trong `config.json`) có thể làm giảm độ tách biệt ở các mẫu injection dài mà trigger chỉ bộc lộ rõ ở phần sau câu trả lời.
    - **Điểm khác biệt quan trọng trong paper:** Paper gốc chủ yếu đánh giá trên các mẫu *attack successfully activated*; thực nghiệm này giữ nguyên toàn bộ mẫu cân bằng kể cả khi model không bị kích hoạt thành công.
@@ -176,7 +170,7 @@ File ảnh gốc:
 
 ## 6. Kết luận
 
-Thực nghiệm đã đánh giá UniGuardian trên `microsoft/Phi-3.5-mini-instruct` ở cả giai đoạn pilot (150 mẫu) và toàn bộ benchmark (1.546 mẫu). Kết quả full dataset đạt AUROC trung bình không trọng số **0.7621** và AUPRC trung bình **0.7693** (tăng đáng kể so với pilot: AUROC `0.7413`, AUPRC `0.7089`). Trong đó, `prompt_injections` đạt hiệu năng cao nhất (AUROC `0.7705`, AUPRC `0.7946`), tiệm cận sát với số liệu công bố trong paper gốc (`0.7726` / `0.7843`). Kết quả khẳng định tính khả thi của việc tái lập UniGuardian trên Apple Silicon MPS dù còn một số khác biệt nhỏ về độ dài sinh (`max_tokens=64`), hyperparameter masking và cách chọn mẫu.
+Pipeline UniGuardian đã được triển khai trên Apple Silicon MPS và đánh giá pilot trên ba dataset. Kết luận về hiệu năng toàn bộ benchmark cần dựa trên output inference cuối cùng. Các khác biệt về độ dài sinh, masking và cách chọn mẫu cần được xem xét khi so sánh với paper.
 
 ## 7. Cấu trúc file tạo ra
 
