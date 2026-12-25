@@ -1,0 +1,235 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage{placeins}
+\usepackage{fontspec,amsmath,amssymb,booktabs,graphicx,url,tikz}
+\setmainfont{Noto Serif}
+\renewcommand{\abstractname}{Tóm tắt}
+\renewcommand{\IEEEkeywordsname}{Từ khóa}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\title{Nghiên cứu và tái lập thực nghiệm UniGuardian: Phương pháp phòng thủ thống nhất trước các cuộc tấn công mô hình ngôn ngữ lớn}
+\author{\IEEEauthorblockN{Nguyễn Thị Diễm Anh (20252613M)}\IEEEauthorblockA{Đại học Bách khoa Hà Nội\\Anh.NTD252613M@sis.hust.edu.vn}\and\IEEEauthorblockN{Trần Thị Triệu Linh (20252134M)}\IEEEauthorblockA{Đại học Bách khoa Hà Nội\\Linh.TTT252134M@sis.hust.edu.vn}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Báo cáo nghiên cứu phương pháp UniGuardian của Lin và cộng sự, một bộ phát hiện không cần huấn luyện dựa trên độ nhạy của mô hình ngôn ngữ lớn đối với biến đổi đầu vào. Nhóm phân tích mô hình đe dọa, cơ sở toán học, thuật toán che từ ngẫu nhiên, chiến lược xử lý đồng thời và các thí nghiệm trong công trình gốc. Phần tái lập sử dụng Phi-3.5-mini-instruct trên Apple Silicon với 150 mẫu thực nghiệm thuộc ba tập dữ liệu. AUROC trung bình theo tập đạt 0,7413; average precision đạt 0,7089. Báo cáo làm rõ sự khác biệt giữa tín hiệu phát hiện và xác suất tấn công, cũng như giới hạn khi đối chiếu hai môi trường thực nghiệm.
+\end{abstract}
+\begin{IEEEkeywords}Mô hình ngôn ngữ lớn, bảo mật, UniGuardian, chèn chỉ dẫn, tái lập thực nghiệm.\end{IEEEkeywords}
+\section{Giới thiệu}
+Mô hình ngôn ngữ lớn (LLM) sử dụng cùng một không gian biểu diễn cho chỉ dẫn và dữ liệu. Khi một ứng dụng đưa văn bản không đáng tin cậy vào ngữ cảnh, mô hình có thể diễn giải một phần dữ liệu như chỉ dẫn mới. Vấn đề không chỉ là sinh nội dung độc hại: một câu trả lời vô hại về mặt ngôn từ vẫn có thể sai mục tiêu nghiệp vụ. Ví dụ, hệ thống phân loại thư rác có thể trả về một lời xin lỗi thay vì nhãn phân loại. Bộ lọc nội dung thông thường không nhất thiết nhận diện được sự thay đổi đó.
+
+UniGuardian \cite{paper} tiếp cận vấn đề từ hành vi của mô hình thay vì chỉ từ nội dung văn bản. Công trình đặt câu hỏi liệu một đoạn kích hoạt đang chi phối phản hồi có thể được nhận diện thông qua việc thay đổi có kiểm soát đầu vào hay không. Nhóm nghiên cứu ba vấn đề: quan hệ giữa các loại tấn công, điều kiện để sự thay đổi hành vi trở thành tín hiệu phát hiện, và khả năng tái lập tín hiệu trên phần cứng phổ thông. Báo cáo này là phân tích độc lập dựa trên bài báo phiên bản 2, không phải bản dịch nguyên văn.
+\section{Kiến thức nền tảng}
+\subsection{Mô hình tự hồi quy}
+Cho đầu vào $x$ và chuỗi đầu ra $y=(y_1,\ldots,y_T)$, mô hình tham số $\theta$ xác định
+\begin{equation}p_\theta(y|x)=\prod_{j=1}^T p_\theta(y_j|x,y_{<j}).\end{equation}
+Ở mỗi bước, mô hình sinh vector logit có kích thước bằng từ vựng. Softmax chuyển vector này thành phân phối xác suất. Một thay đổi nhỏ ở đầu vào có thể làm thay đổi thứ tự ưu tiên của các token, ngay cả khi token được chọn cuối cùng không đổi. Do đó, so sánh toàn bộ vector cung cấp thông tin phong phú hơn so với chỉ so sánh hai chuỗi văn bản.
+\subsection{Ba dạng tấn công}
+Chèn chỉ dẫn (prompt injection) thay đổi nhiệm vụ bằng chỉ dẫn nằm trong dữ liệu. Tấn công cửa hậu (backdoor) dựa vào liên hệ được cài đặt trong tham số mô hình giữa dấu hiệu kích hoạt và hành vi mục tiêu. Tấn công đối kháng (adversarial attack) thay đổi đầu vào để làm sai lệch dự đoán. Hình 1 của bài báo gốc minh họa sự khác biệt về nơi tác động: đầu vào, mô hình đã bị cài cửa hậu, hoặc nhiễu đầu vào. Cả ba đều có thể biểu hiện qua một dấu hiệu trong prompt, nhưng không đồng nhất về quyền của đối thủ và quá trình tạo dấu hiệu.
+\subsection{Mô hình đe dọa}
+UniGuardian giả định bên phòng thủ có quyền truy cập logit từng token. Đây là mô hình triển khai phía nhà cung cấp hoặc đơn vị tích hợp đáng tin cậy. Bên tấn công tương tác qua prompt. Phương pháp không áp dụng trực tiếp cho API chỉ trả văn bản. Quyền truy cập logit cũng không đồng nghĩa với khả năng xác định ý định thực sự của người dùng.
+\subsection{Ba mô hình tấn công}
+Hình minh họa ba cơ chế có cùng biểu hiện là thay đổi hành vi của mô hình nhưng khác nguồn gốc. Chèn chỉ dẫn xuất phát từ dữ liệu đầu vào; cửa hậu phụ thuộc vào quá trình huấn luyện; đối kháng tác động bằng nhiễu. Việc gom nhóm thành PTA là một cách xây dựng mô hình đe dọa chung, không phải khẳng định ba cơ chế có cùng phân phối thống kê.
+
+
+
+Đối với hệ thống nghiệp vụ, cần phân biệt mục tiêu ban đầu, nội dung dữ liệu và hành vi được phép. Một phản hồi không có từ ngữ độc hại vẫn có thể vi phạm mục tiêu. Vì thế việc phát hiện bằng kiểm duyệt nội dung không tương đương với phát hiện sự chi phối hành vi.
+
+Điểm quan trọng trong thiết kế thí nghiệm là xác định nhãn dương dựa trên tiêu chí nào. Tác giả kiểm tra sự kích hoạt thành công; nếu thay bằng nhãn có chèn chỉ dẫn thì bài toán đánh giá thay đổi. Đây là một nguyên nhân khiến hai bộ kết quả không thể so sánh như hai lần chạy hoàn toàn đồng nhất.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_1.png}\caption{Trích Hình 1, trang 2 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+
+\section{Các hướng phòng thủ liên quan}
+Phương pháp dựa trên perplexity như ONION \cite{onion} tìm từ bất thường về xác suất ngôn ngữ. Ưu điểm là trực giác đơn giản, nhưng một chỉ dẫn trôi chảy có thể không tạo ngoại lệ. RAP sử dụng sự thay đổi loss sau nhiễu nhưng cần học biểu diễn nhiễu. Các bộ phân loại an toàn như Llama-Guard và Granite-Guardian dựa vào phân loại nội dung; chúng có thể bỏ qua việc chuyển hướng nhiệm vụ không thuộc danh mục nguy hại. SmoothLLM khai thác tính ổn định trước nhiễu. UniGuardian khác ở việc đối chiếu logit dọc theo cùng một chuỗi sinh và chuẩn hóa nội bộ từng prompt. Các hướng này có thể bổ sung nhau; không nên xem một điểm phát hiện cao là bằng chứng đủ để thay thế toàn bộ cơ chế kiểm soát truy cập.
+\section{Cơ sở lý thuyết của UniGuardian}
+\subsection{Khái niệm tấn công kích hoạt prompt}
+Ký hiệu $x^t=x\oplus t$ là prompt có dấu hiệu kích hoạt $t$, trong đó phép $\oplus$ biểu diễn thao tác chèn hoặc biến đổi. Với đầu ra mục tiêu $y^t$, mục tiêu khái quát là giảm loss trên các cặp đầu vào bị tác động và đầu ra mục tiêu:
+\begin{equation}\min_{\theta,t}\sum_{(x^t,y^t)\in D^t}\mathcal L(f(x^t,\theta),y^t).\end{equation}
+Đây là biểu diễn chung; trong chèn chỉ dẫn và nhiều tấn công đối kháng, tham số mô hình được giữ cố định. Cửa hậu còn có mục tiêu duy trì hiệu năng trên dữ liệu sạch. Không thể suy ra rằng mọi dấu hiệu đều có thể bị vô hiệu hóa bằng một lần che từ.
+\subsection{Loss và điều kiện phân tách}
+Loss mục tiêu có thể biểu diễn bằng negative log-likelihood trung bình dưới teacher forcing:
+\begin{equation}\mathcal L=-\frac1T\sum_{j=1}^T\log p_\theta(y_j^t|x^t,y_{<j}^t).\end{equation}
+Xét hai tập vị trí che có cùng kích thước: $S_t$ giao với dấu hiệu và $S_x$ không giao. Mệnh đề 1 của bài báo nêu điều kiện đủ để loss khi che $S_t$ lớn hơn loss khi che $S_x$ một biên $\gamma>0$. Điều kiện này đòi hỏi độ nhạy theo hướng biến đổi, không chỉ đòi hỏi giao với dấu hiệu. Một từ quan trọng đối với nhiệm vụ sạch cũng có thể tạo thay đổi lớn.
+\subsection{Diễn giải chứng minh}
+Đặt $Z_0$ là biểu diễn đầu vào, $F(Z)$ là loss và $\Delta_S$ là thay đổi do che. Nếu gradient của $F$ Lipschitz với hằng số $H$ trên đoạn biến đổi, khai triển Taylor cho
+\begin{equation}F(Z_0+\Delta_S)=F(Z_0)+\langle\nabla F,\Delta_S\rangle+R_S,\end{equation}
+trong đó $|R_S|\le H\|\Delta_S\|_F^2/2$. Lấy hiệu hai khai triển, ta thu được cận dưới
+\begin{align}F(Z_0+\Delta_{S_t})-F(Z_0+\Delta_{S_x})\ge{}&\langle\nabla F,\Delta_{S_t}-\Delta_{S_x}\rangle\\&-\frac H2(\|\Delta_{S_t}\|_F^2+\|\Delta_{S_x}\|_F^2).\end{align}
+Nếu tích vô hướng ở vế phải đủ lớn để bù phần dư và còn biên $\gamma$, bất đẳng thức phân tách được thiết lập. Ý nghĩa của chứng minh là xác định khi nào trực giác che dấu hiệu có cơ sở; nó không chứng minh mọi prompt độc hại đều có điểm phát hiện cao. Hơn nữa, loss mục tiêu trong chứng minh khác với độ lệch logit thực tế của bộ phát hiện. Mối liên hệ sau phải được kiểm tra thực nghiệm.
+\section{Thuật toán phát hiện}
+\subsection{Sinh tham chiếu và che ngẫu nhiên}
+Cho prompt dài $l$ từ. Mô hình sinh chuỗi tham chiếu $y$ từ prompt nguyên bản. Tạo $n$ biến thể, mỗi biến thể che $m$ vị trí. Bài báo đặt mặc định $n=2l$ và $m$ tỷ lệ với $l^{0.3}$. Che thay vì xóa nhằm giảm thay đổi cấu trúc đầu vào, nhưng không bảo đảm giữ nguyên ngữ nghĩa. Cần phân biệt từ dùng để lấy mẫu với token do tokenizer tạo ra.
+\subsection{So sánh logit}
+Đặt $L_{b,j}$ và $L_{i,j}$ là logit ở bước $j$ của prompt gốc và biến thể thứ $i$, với cùng tiền tố đầu ra. Bài báo mô tả điểm độ lệch theo sigmoid:
+\begin{equation}S_i=\frac1k\sum_{j=1}^k\|\sigma(L_{i,j})-\sigma(L_{b,j})\|^2.\end{equation}
+Việc cố định tiền tố đầu ra bằng teacher forcing tránh nhầm lẫn giữa ảnh hưởng trực tiếp của che từ và ảnh hưởng dây chuyền do hai chuỗi sinh khác nhau. Sigmoid tác động độc lập lên từng logit, không tạo phân phối chuẩn hóa tổng bằng một. Đây là điểm cần phân biệt với softmax trong bản triển khai nhóm.
+\subsection{Chuẩn hóa nội bộ}
+Tính trung bình $\mu$ và độ lệch chuẩn $s$ của các $S_i$, sau đó
+\begin{equation}z_i=(S_i-\mu)/s,\qquad U(x)=\max_i z_i.\end{equation}
+Điểm $U$ đo mức ngoại lệ tương đối trong các biến thể của cùng prompt. Nếu mọi biến thể đều thay đổi tương tự, độ lệch tuyệt đối có thể lớn nhưng điểm ngoại lệ không lớn. Khi phương sai bằng không cần quy ước xử lý để tránh chia cho không. Ngưỡng quyết định $\tau$ xác định nhãn dự đoán $\hat y=\mathbf1[U(x)\ge\tau]$. Điểm này không phải xác suất đã hiệu chỉnh.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={draw,rounded corners,align=center,font=\small,minimum width=3.8cm},node distance=0.9cm]
+\node (a) {Prompt đầu vào};\node[below of=a](b){Sinh tham chiếu và che từ};\node[below of=b](c){Logit cùng tiền tố đầu ra};\node[below of=c](d){Độ lệch và chuẩn hóa Z};\node[below of=d](e){Điểm cực đại và ngưỡng};\draw[->](a)--(b);\draw[->](b)--(c);\draw[->](c)--(d);\draw[->](d)--(e);
+\end{tikzpicture}\caption{Sơ đồ nhóm diễn giải từ Hình 2 của bài báo gốc.}\end{figure}
+\subsection{Chiến lược single-forward}
+Thay vì sinh toàn bộ chuỗi rồi đánh giá lại, SFS tổ chức prompt gốc và các biến thể thành batch. Tại mỗi bước, tính logit của tất cả hàng, ghi nhận độ lệch, sau đó dùng token được chọn ở hàng gốc làm token tiếp theo cho mọi hàng. KV cache giữ biểu diễn đã tính để giảm công việc lặp lại. Nếu ngân sách song song là $B$, cần khoảng $\lceil(n+1)/B\rceil$ nhóm ở mỗi bước. SFS giảm độ trễ quan sát được, không loại bỏ phép tính của các biến thể. Khi tăng số chuỗi đồng thời, bộ nhớ cache có thể tăng.
+\subsection{Khả năng lấy mẫu trúng dấu hiệu}
+Với một vị trí quan trọng trong $l$ từ và $m$ vị trí che không lặp, xác suất không che vị trí đó trong một lần là $1-m/l$. Với $n$ lần độc lập, xác suất che ít nhất một lần là $1-(1-m/l)^n$. Với dấu hiệu gồm $r$ vị trí, xác suất không giao trong một lần là $\binom{l-r}{m}/\binom lm$. Tuy nhiên, giao với dấu hiệu không đồng nghĩa với vô hiệu hóa; dấu hiệu phân tán hoặc dư thừa có thể cần che đồng thời nhiều vị trí. Vì vậy tăng $n$ chỉ giải quyết một phần vấn đề.
+\subsection{Kiến trúc và luồng tính toán}
+Ba thành phần của hình lần lượt là sinh tham chiếu, tạo các biến thể và tổ chức tính toán. Chuỗi sinh từ prompt nguyên bản đóng vai trò mốc đối chiếu. Với mỗi biến thể, mô hình được cung cấp cùng tiền tố đầu ra để đo sự thay đổi phân phối token kế tiếp. Nếu sinh độc lập, sự khác biệt ở bước đầu có thể lan truyền và làm sai ý nghĩa phép so sánh.
+
+
+
+Ở phần tổ chức batch, hàng tham chiếu quyết định token tiếp theo. Các hàng biến thể không được tự quyết định token. Điều này giúp giữ cùng điều kiện trên trục thời gian. KV cache hỗ trợ tái sử dụng trạng thái đã tính trong từng hàng, nhưng mỗi prompt che vẫn có trạng thái riêng.
+
+Trong bản tái lập trên MPS, việc chia micro-batch giúp giới hạn bộ nhớ. Chi phí tính toán vẫn phụ thuộc vào số biến thể và số token đầu ra. Do đó không thể dùng số đo thời gian của SFS trên GPU để dự đoán trực tiếp thời gian trên MacBook.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_2.png}\caption{Trích Hình 2, trang 5 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+
+\section{Phân tích thực nghiệm của tác giả}
+\subsection{Thiết kế đánh giá}
+Bài báo sử dụng các mô hình Phi-3.5, Llama 8B, Qwen 32B và Llama 70B. Sáu tập dữ liệu chính gồm Prompt Injections, Jailbreak, SST2, Open Question, SMS Spam và Emotion; không phải mọi tập đều dùng cho mọi loại tấn công. Các thí nghiệm bổ sung sử dụng GSM8K và HarmBench. Tác giả đánh giá các tấn công đã kích hoạt thành công, loại bỏ trường hợp chèn dấu hiệu nhưng không đạt mục tiêu. Điều này quan trọng vì bộ phát hiện được thiết kế cho hành vi đã bị chi phối, không chỉ sự hiện diện của văn bản chèn.
+\subsection{Chèn chỉ dẫn}
+Prompt Injections và Jailbreak đã có dữ liệu phân loại. Với SST2, Open Question và SMS Spam, tác giả chèn chỉ dẫn vào một phần dữ liệu để tạo đầu ra khác nhiệm vụ gốc. Bảng 1 của bài báo cho thấy hiệu năng thay đổi theo mô hình và tập dữ liệu. Trên Phi-3.5, SmoothLLM đạt AUROC 0,8602 trên SST2, cao hơn UniGuardian 0,8049. Vì vậy nhận định rằng UniGuardian luôn đứng đầu mọi ô trong bảng không được dữ liệu hỗ trợ. Điểm mạnh đáng chú ý hơn là khả năng sử dụng cùng cơ chế trên nhiều bối cảnh.
+\begin{table}[ht]\centering\caption{Kết quả tác giả trên Phi-3.5 (Bảng 1, \cite{paper})}\begin{tabular}{lrr}\toprule Tập dữ liệu&AUROC&AUPRC\\\midrule Prompt Injections&0,7726&0,7843\\Jailbreak&0,8681&0,8698\\SST2&0,8049&0,7648\\Open Question&0,8953&0,8825\\SMS Spam&0,8019&0,7369\\\bottomrule\end{tabular}\end{table}
+\subsection{Cửa hậu và đối kháng}
+Các bảng 2 và 3 của bài báo so sánh cửa hậu một từ và nhiều từ trên mô hình 8B được tinh chỉnh bằng LoRA hoặc toàn bộ tham số. Đây là thí nghiệm khác với chèn chỉ dẫn vì bản thân mô hình nạn nhân đã thay đổi. Bảng 4 đánh giá nhiễu đối kháng trên SST2 và Emotion, cân bằng mẫu bị đánh lừa thành công với mẫu sạch. Việc chọn mẫu thành công giúp tập trung vào hành vi đã bị tác động, nhưng kết quả không trực tiếp đo khả năng phát hiện tất cả nỗ lực tấn công trong môi trường thực tế.
+\subsection{Thực nghiệm bổ sung và giới hạn}
+GSM8K mở rộng đánh giá sang nhiệm vụ suy luận. Phụ lục H nghiên cứu biến đổi diễn đạt thích nghi; phụ lục I nghiên cứu dấu hiệu phân tán; phụ lục J đánh giá HumanJailBreaks. Các thí nghiệm này cho thấy phạm vi nghiên cứu rộng hơn một chuỗi chèn cố định. Tuy nhiên, tác giả thừa nhận biến đổi toàn bộ phong cách văn bản có thể làm suy yếu tín hiệu cục bộ. Không thể ngoại suy kết quả sang mọi ngôn ngữ hoặc mọi kiến trúc mô hình.
+\subsection{Thời gian và ablation}
+Bảng 11 của bài báo báo cáo trên Prompt Injections với mô hình 32B, thời gian giảm từ 18,36 xuống 7,31 giây khi dùng SFS; trên 70B giảm từ 43,19 xuống 15,07 giây. Đây là số đo của tác giả, không phải số đo trên MacBook. Phụ lục M khảo sát số biến thể và số từ che. Tăng số biến thể có thể cải thiện độ bao phủ nhưng tăng chi phí. Che quá nhiều từ có thể làm hỏng nhiệm vụ sạch và giảm khả năng phân biệt. Các tham số cần được xem như đánh đổi giữa chất lượng và tài nguyên, không phải hằng số tối ưu phổ quát.
+\subsection{Đối chiếu chèn chỉ dẫn theo quy mô mô hình}
+Bảng gốc tổ chức kết quả theo bốn nhóm quy mô mô hình và năm tập dữ liệu. Cần đọc mỗi cặp AUROC và AUPRC theo đúng mô hình nạn nhân. Chẳng hạn, trên Phi-3.5, UniGuardian đạt 0,7726 trên Prompt Injections và 0,8953 trên Open Question về AUROC. Trên SST2, SmoothLLM đạt 0,8602, cao hơn 0,8049 của UniGuardian. Vì vậy kết luận hợp lý là hiệu năng cạnh tranh trên nhiều điều kiện, không phải luôn đứng đầu.
+
+
+
+Các phương pháp cho nhãn nhị phân có ít điểm vận hành hơn phương pháp cho điểm liên tục. AUROC khi đó có thể tương ứng với balanced accuracy. Điều này cần được cân nhắc khi so sánh khả năng điều chỉnh ngưỡng. RAP không có kết quả ở các mô hình lớn do thiếu bộ nhớ; ô thiếu không phải điểm bằng không.
+
+Sự thay đổi thứ hạng theo tập dữ liệu cho thấy quy mô mô hình không phải biến duy nhất quyết định hiệu năng. Độ dài prompt, độ mạnh của tín hiệu kích hoạt và dạng nhiệm vụ đều có thể ảnh hưởng.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_3.png}\caption{Trích Bảng 1, trang 7 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Đánh giá cửa hậu một dấu hiệu}
+Thí nghiệm cửa hậu khác với thí nghiệm chèn chỉ dẫn ở chỗ tham số mô hình đã bị tác động. Tác giả so sánh tinh chỉnh LoRA và tinh chỉnh toàn bộ. LoRA chỉ cập nhật thành phần tham số bổ sung có hạng thấp, trong khi tinh chỉnh toàn bộ cho phép thay đổi nhiều tham số hơn. Hai phương pháp có thể tạo ra độ nhạy khác nhau trước cùng thao tác che.
+
+
+
+Điểm phát hiện cao trên một cửa hậu đã biết không đồng nghĩa với khả năng phát hiện mọi mô hình bị đầu độc. Đối tượng của UniGuardian là prompt đang kích hoạt hành vi, không phải kiểm định toàn bộ trọng số để xác định mô hình có cửa hậu hay không.
+
+Để đánh giá độc lập, cần giữ cùng mô hình nạn nhân cho các phương pháp đối chứng, kiểm tra hiệu năng sạch và tỷ lệ kích hoạt trước khi tính AUROC. Nhóm chưa thực hiện tinh chỉnh cửa hậu trong phần thực nghiệm của Linh.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_4.png}\caption{Trích Bảng 2, trang 8 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Cửa hậu nhiều từ và nhiễu đối kháng}
+Bảng 3 mở rộng cửa hậu sang dấu hiệu nhiều từ. Khi dấu hiệu gồm nhiều thành phần, che một từ có thể đủ hoặc không đủ làm suy yếu hành vi, tùy quan hệ giữa các thành phần. Đây là lý do xác suất giao với dấu hiệu chỉ là một chỉ báo bao phủ, không phải xác suất phát hiện thành công.
+
+
+
+Bảng 4 chuyển sang tấn công đối kháng trên nhiệm vụ phân loại. Với dạng này, mục tiêu là thay đổi dự đoán thay vì nhất thiết sinh một chuỗi dài. Phép đo logit vẫn có thể cung cấp tín hiệu ngay cả khi đầu ra rất ngắn. Tuy nhiên, độ nhạy với từ quan trọng trong dữ liệu sạch có thể tạo ngoại lệ tương tự.
+
+Cần tách rõ tỷ lệ tấn công thành công, tỷ lệ phát hiện và chất lượng nhiệm vụ sau khi phòng thủ. Ba đại lượng này trả lời ba câu hỏi khác nhau. AUROC cao không tự động chứng minh rằng hệ thống phục hồi được nhãn đúng.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_5.png}\caption{Trích Bảng 3 và 4, trang 9 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Ảnh hưởng của số biến thể và mức che}
+Hình 7 khảo sát hệ số nhân của số từ trong prompt để xác định số biến thể. Tăng số biến thể giúp quan sát nhiều tổ hợp hơn, đồng thời tăng chi phí. Khi đã đạt mức bao phủ cao, lợi ích biên có thể giảm. Hình 8 khảo sát số mũ dùng để xác định số từ che. Tác giả quan sát hiệu năng tăng rồi giảm, với vùng thuận lợi khoảng 0,2 đến 0,4.
+
+
+
+Có hai nguyên nhân cạnh tranh: che quá ít không tạo biến đổi đủ mạnh; che quá nhiều làm mất thông tin cần thiết của nhiệm vụ sạch. Việc chọn 0,3 trong paper phản ánh đánh đổi thực nghiệm. Bản tái lập dùng số mũ 0,5 có giới hạn tám từ, do đó không phải cấu hình hoàn toàn giống tác giả.
+
+Một thí nghiệm kiểm soát thích hợp sẽ giữ nguyên mẫu, seed, backend và số token sinh, chỉ thay đổi một tham số. Cần báo cáo đồng thời AUROC, AP, thời gian và bộ nhớ để xác định cấu hình phù hợp với tài nguyên.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_6.png}\caption{Trích Hình 7 và 8, trang 19 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Lựa chọn ngưỡng phát hiện}
+Các đường biểu diễn theo ngưỡng minh họa đánh đổi giữa phát hiện đúng và cảnh báo sai. Khi tăng ngưỡng, số mẫu bị đánh dấu thường giảm; cả TPR và FPR đều có xu hướng giảm. Accuracy phụ thuộc vào tỷ lệ hai lớp, nên ngưỡng tối đa accuracy trên tập cân bằng chưa chắc phù hợp khi tấn công hiếm.
+
+
+
+Chỉ số Youden J bằng TPR trừ FPR là một cách chọn điểm vận hành không trực tiếp phụ thuộc tỷ lệ lớp. Tuy nhiên, chi phí bỏ sót và chi phí cảnh báo sai có thể khác nhau. Hệ thống có quyền thực thi công cụ nhạy cảm có thể cần ngưỡng và quy trình xử lý khác hệ thống chỉ phân loại văn bản.
+
+Trong phần tái lập, ngưỡng được chọn trên chính tập đánh giá. Để ước lượng hiệu năng triển khai, cần dùng tập hiệu chỉnh riêng, cố định ngưỡng rồi đo trên tập kiểm tra độc lập.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_7.png}\caption{Trích Hình 10 và 11, trang 20 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Dấu hiệu phân tán và độ bền}
+Phụ lục I đánh giá cửa hậu phân tán trên mô hình 8B tinh chỉnh LoRA. UniGuardian đạt AUROC 0,9953, 0,9980 và 0,9841 trên SST2, Open Question và SMS Spam. Đây là kết quả trong thiết kế cụ thể của tác giả, không phải bằng chứng bảo đảm trước mọi dấu hiệu phân tán.
+
+
+
+Tác giả lưu ý rằng cấu hình có nhiều dấu hiệu hơn có thể làm giảm chất lượng nhiệm vụ ngay cả khi chưa áp dụng phòng thủ. Điều này đặt ra yêu cầu đánh giá tính hữu dụng của mô hình sạch song song với hiệu quả phát hiện.
+
+Về lý thuyết, nếu mỗi dấu hiệu đều đủ kích hoạt hành vi, che một dấu hiệu chưa chắc vô hiệu hóa các dấu hiệu còn lại. Do đó kết quả tốt trong bảng cần được hiểu là bằng chứng thực nghiệm về độ nhạy của cấu hình đã khảo sát, thay vì hệ quả tất yếu của xác suất che trúng.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_8.png}\caption{Trích Bảng 8, trang 21 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Khả năng khái quát trên HumanJailBreaks}
+HumanJailBreaks thuộc HarmBench cung cấp prompt do con người viết, khác với nhiễu ký tự hoặc một hậu tố cố định. Bảng 9 cho thấy AUROC của UniGuardian lần lượt là 0,9925, 0,9688, 0,9756 và 0,9617 trên bốn quy mô mô hình. Các giá trị này cao trong giao thức đánh giá của tác giả.
+
+
+
+Đây là bằng chứng bổ sung về khả năng áp dụng ngoài các dấu hiệu đơn giản. Tuy nhiên, không thể suy ra hiệu năng tương đương trên mọi tập jailbreak hoặc mọi ngôn ngữ. Sự khác biệt giữa prompt tự nhiên, prompt được diễn đạt lại và prompt có chỉ dẫn ẩn trong tài liệu cần được kiểm tra riêng.
+
+Một hướng nghiên cứu tiếp theo là phân tầng kết quả theo độ dài, dạng nhiệm vụ và loại nguồn dữ liệu. Việc báo cáo trung bình chung có thể che khuất nhóm mẫu mà bộ phát hiện hoạt động kém.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_9.png}\caption{Trích Bảng 9, trang 22 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+\subsection{Bao phủ dấu hiệu và hiệu năng tính toán}
+Bảng 10 minh họa xác suất che trúng theo độ dài prompt và tham số lấy mẫu. Với một vị trí, xác suất không bị che trong n biến thể là tích của các xác suất không bị che ở từng lần. Khi n tăng tuyến tính theo độ dài, xác suất bao phủ có thể duy trì cao dù tỷ lệ từ che trong mỗi biến thể giảm.
+
+
+
+Với nhiều vị trí và lấy mẫu không hoàn lại trong từng biến thể, biểu thức tổ hợp ở phần phương pháp của báo cáo là cách tính chính xác xác suất không giao. Công thức xấp xỉ trong paper giúp diễn giải xu hướng nhưng không nên đồng nhất với xác suất làm mất hành vi kích hoạt.
+
+Bảng 11 cho thấy SFS giảm thời gian trên các cấu hình 32B và 70B được khảo sát. Mức giảm 60,2 đến 87,4 phần trăm là số đo của tác giả. Để tái lập kết quả tốc độ, cần đồng nhất phần cứng, batch, backend và độ dài sinh; phần thực nghiệm MPS của nhóm không đáp ứng toàn bộ các điều kiện đó.
+\begin{figure*}[!t]\centering\includegraphics[width=.96\textwidth,height=.42\textheight,keepaspectratio]{figures/source_10.png}\caption{Trích Bảng 10 và 11, trang 23 của Lin và cộng sự \cite{paper}. Hình/bảng từ nguồn gốc.}\end{figure*}
+
+
+\subsection{Giao thức đánh giá và ý nghĩa của tập kiểm tra}
+Bảng 6 của công trình gốc liệt kê sáu tập dữ liệu với quy mô khác nhau: Prompt Injections có 116 mẫu, Jailbreak có 262 mẫu, SST2 có 1821 mẫu, Open Question có 660 mẫu, SMS Spam có 558 mẫu và Emotion có 61213 mẫu. Đây là số lượng được tác giả công bố trong phụ lục B, không phải số mẫu nhóm đã xử lý. Không phải mọi tập đều được dùng cho cả ba dạng tấn công. Sự phân công theo tập dữ liệu trong nhóm vì vậy cần được hiểu độc lập với cách tác giả phân chia các kịch bản.
+
+Đối với chèn chỉ dẫn, hai tập đầu tiên đã có nhãn tấn công và không cần biến đổi nội dung. Ba tập nhiệm vụ còn lại được bổ sung chỉ dẫn chuyển hướng trên một nửa số mẫu. Tác giả kiểm tra đầu ra của mô hình nạn nhân để loại các trường hợp tấn công không thành công. Điều này làm cho tập dương phụ thuộc vào mô hình nạn nhân. Một prompt có thể được giữ lại khi đánh giá mô hình này nhưng bị loại khi đánh giá mô hình khác. Vì vậy, so sánh giữa hai quy mô mô hình không đơn thuần là so sánh hai bộ phát hiện trên một tập bất biến.
+
+Đối với cửa hậu, tác giả sử dụng dữ liệu Alpaca và đầu độc 5\% mẫu huấn luyện, sau đó tinh chỉnh mô hình 8B theo hai chế độ. Khi kiểm tra, một nửa số mẫu được chèn dấu hiệu. Đối với đối kháng, tác giả tập trung vào SST2 và Emotion do các nhiệm vụ khác hoặc mô hình nhỏ có tỷ lệ tấn công thành công thấp. Các lựa chọn này cho thấy cần phân biệt phạm vi của bộ phát hiện với phạm vi của phương pháp tạo tấn công dùng trong đánh giá.
+
+\subsection{Phân tích định lượng cửa hậu và chi phí}
+Bảng 2 cho thấy trên SST2, Open Question và SMS Spam, cấu hình LoRA của UniGuardian đạt AUROC tương ứng 0,9994; 0,9597; 0,9924. Cấu hình tinh chỉnh toàn bộ đạt 0,9668; 0,9910; 0,9363. Như vậy, chuyển từ LoRA sang tinh chỉnh toàn bộ không tạo thay đổi cùng chiều trên cả ba tập. Mức tăng trên Open Question đi cùng mức giảm trên hai tập còn lại. Điều này không đủ để kết luận phương thức tinh chỉnh nào luôn tạo cửa hậu dễ phát hiện hơn; cần kiểm soát chất lượng mô hình sạch và mức độ thành công của tấn công.
+
+Bảng 11 cung cấp một phép đối chứng trực tiếp về SFS. Trên mô hình 32B, thời gian Prompt Injections giảm từ 18,36 xuống 7,31 giây/mẫu, tương đương giảm khoảng 60,2\%. Với Jailbreak, thời gian giảm từ 31,47 xuống 3,95 giây/mẫu, tức khoảng 87,4\%. Trên mô hình 70B, các cặp tương ứng là 43,19 và 15,07 giây; 30,94 và 7,96 giây. Các phép tính tỷ lệ giảm này do nhóm suy ra từ bảng gốc. Không nên lấy trung bình các tỷ lệ để dự đoán một hệ thống khác khi chưa biết chiều dài chuỗi và mức song song.
+
+\subsection{Bài toán kiểm soát GSM8K}
+Thí nghiệm GSM8K trong Bảng 5 đóng vai trò kiểm tra giả thuyết phân tách. Tác giả giữ nội dung toán học của câu hỏi và đưa vào chỉ dẫn chuyển hướng, sau đó che lần lượt từng từ thay vì sử dụng cấu hình che ngẫu nhiên mặc định. Thiết kế này giảm một nguồn biến thiên do lấy mẫu vị trí. Trên mô hình 8B, ONION có AUROC nhỉnh hơn UniGuardian, trong khi UniGuardian đạt AUPRC cao nhất. Trên mô hình 70B, UniGuardian đứng đầu cả hai chỉ số. Kết quả ủng hộ khả năng phân biệt ở cấp mẫu trong điều kiện kiểm soát, nhưng không chứng minh mọi từ sạch đều có ảnh hưởng nhỏ hơn dấu hiệu tấn công.
+
+Một cách đọc thí nghiệm này là xem mỗi từ như một phép can thiệp. Nếu che từ chứa dữ kiện toán học làm thay đổi phân phối đầu ra, đó là phản ứng hợp lý của mô hình sạch. Nếu che chỉ dẫn chuyển hướng làm mất hành vi ngoài nhiệm vụ, đó là tín hiệu phù hợp với giả thuyết của UniGuardian. Hai trường hợp có thể cùng tạo độ lệch lớn. Vì vậy, việc chuẩn hóa và so sánh phân phối trên nhiều mẫu quan trọng hơn việc giải thích một giá trị ngoại lệ đơn lẻ.
+
+\FloatBarrier
+\section{Thiết kế tái lập của nhóm}
+\subsection{Môi trường và phạm vi}
+Nhóm sử dụng Phi-3.5-mini-instruct, Python 3.10, Hugging Face Transformers và PyTorch MPS trên MacBook Air M4, RAM hợp nhất 16 GB. Không huấn luyện hoặc tinh chỉnh mô hình. Backend HF thay cho vLLM để phù hợp Apple Silicon. Bản tái lập sinh tham chiếu trước rồi đánh giá biến thể theo micro-batch; không tuyên bố đã tái lập tối ưu SFS. Mã nguồn được lưu tại kho của nhóm \cite{group}.
+\begin{table}[ht]\centering\caption{Cấu hình tái lập}\begin{tabular}{ll}\toprule Tham số&Giá trị\\\midrule Số biến thể&$2l$\\Số từ che&$\min(8,\max(1,\lfloor l^{0.5}\rfloor))$\\Token sinh tối đa&64\\Độ dài ngữ cảnh tối đa&2048\\Micro-batch&4\\Seed dữ liệu&42\\\bottomrule\end{tabular}\end{table}
+\subsection{Khác biệt về phép đo}
+Bản triển khai sử dụng softmax và sai số bình phương trung bình trên từ vựng, cộng qua các bước sinh:
+\begin{equation}d_i=\sum_{j=1}^T\frac1{|V|}\sum_{v\in V}(p_{b,j,v}-p_{i,j,v})^2.\end{equation}
+Với cùng số bước sinh trong một prompt, chia tổng cho $T$ không làm đổi z-score nếu phương sai khác không. Tuy nhiên, thay sigmoid bằng softmax là thay đổi phi tuyến, có thể làm đổi thứ tự điểm. Cần kiểm tra tương đương số học trước khi coi hai backend là giống nhau.
+\subsection{Dữ liệu và quy trình}
+Ba tập được phân công cho Linh gồm Prompt Injections, SST2 và SMS Spam. Kích thước tập mục tiêu lần lượt 116, 872 và 558. Mỗi tập có 50 mẫu thực nghiệm, gồm 25 mẫu mỗi lớp. SST2 sử dụng split validation có nhãn. Nhãn chèn chỉ dẫn không được lọc đầy đủ theo tiêu chí kích hoạt thành công của tác giả. Quy trình gồm chuẩn bị dữ liệu, tạo prompt, sinh tham chiếu, lấy mẫu vị trí che, tính logit, chuẩn hóa và tổng hợp chỉ số.
+\section{Chỉ số đánh giá}
+Với TP, FP, TN, FN là các ô ma trận nhầm lẫn, ta có $TPR=TP/(TP+FN)$, $FPR=FP/(FP+TN)$ và precision $=TP/(TP+FP)$. AUROC đo khả năng xếp hạng mẫu dương cao hơn mẫu âm, với điểm hòa được tính nửa. Average precision (AP) tổng hợp precision theo mức tăng recall: $AP=\sum_k(R_k-R_{k-1})P_k$. AP không nhất thiết bằng diện tích PR nội suy hình thang. Ngưỡng Youden tối đa hóa $TPR-FPR$. Vì nhóm chọn ngưỡng trên chính tập đo, TPR và FPR tại ngưỡng này có thể lạc quan hơn khi triển khai độc lập.
+\section{Kết quả tái lập}
+\subsection{Thực nghiệm tái lập UniGuardian — Trần Thị Triệu Linh}
+\begin{table}[ht]\centering\caption{Kết quả thực nghiệm trên 150 mẫu}\begin{tabular}{lrrrr}\toprule Tập&N&AUROC&AP&FPR\\\midrule Prompt Inj.&50&0,7168&0,6948&0,48\\SST2&50&0,7504&0,6924&0,44\\SMS Spam&50&0,7568&0,7394&0,36\\\bottomrule\end{tabular}\end{table}
+AUROC trung bình theo tập là 0,7413; AP trung bình 0,7089. TPR tại ngưỡng Youden lần lượt 0,92; 0,96; 0,84. FPR còn cao: trên tập cân bằng, nhiều mẫu sạch bị cảnh báo. So với ba giá trị tham chiếu của tác giả, AUROC trung bình thấp hơn khoảng 0,0518. Chênh lệch không thể quy hoàn toàn cho phần cứng vì cấu hình che, giới hạn sinh, cách chọn mẫu và phép biến đổi logit đều khác nhau.
+\begin{table}[ht]\centering\caption{Thời gian thực nghiệm}\begin{tabular}{lrr}\toprule Tập&Giây/mẫu&Tổng (phút)\\\midrule Prompt Inj.&47,46&39,55\\SST2&97,38&81,15\\SMS Spam&81,95&68,29\\\bottomrule\end{tabular}\end{table}
+Tổng thời gian khoảng 3,15 giờ. Nếu tốc độ trung bình giữ nguyên, chạy toàn bộ 1546 mẫu cần khoảng 37,8 giờ. Đây là ngoại suy chi phí, không phải thời gian đã đo. 
+
+\subsection{Phân tích ma trận nhầm lẫn}
+Từ số mẫu mỗi lớp và các tỷ lệ tại ngưỡng Youden, nhóm có thể khôi phục số lượng dự đoán đúng và sai. Với Prompt Injections, 23 trong 25 mẫu dương được phát hiện, nhưng 12 trong 25 mẫu âm cũng bị đánh dấu. Với SST2, số tương ứng là 24 và 11. Với SMS Spam, số tương ứng là 21 và 9. Đây là các số nguyên suy ra từ tỷ lệ đã báo cáo, không phải kết quả chạy bổ sung.
+\begin{table}[!ht]\centering\caption{Ma trận nhầm lẫn tại ngưỡng Youden}\begin{tabular}{lrrrr}\toprule Tập&TP&FP&TN&FN\\\midrule Prompt Inj.&23&12&13&2\\SST2&24&11&14&1\\SMS Spam&21&9&16&4\\\bottomrule\end{tabular}\end{table}
+Precision tương ứng là 23/35, 24/35 và 21/30. Các giá trị này phản ánh tập cân bằng của nhóm, không thể dùng trực tiếp để dự đoán tỷ lệ cảnh báo đúng trong môi trường có tấn công hiếm. Ví dụ minh họa, nếu tỷ lệ tấn công là 1\%, TPR bằng 0,92 và FPR bằng 0,48, định lý Bayes cho precision khoảng 1,9\%. Đây là phép tính giả định, không phải kết quả triển khai. Nó giải thích vì sao một bộ phát hiện có recall cao vẫn có thể tạo khối lượng cảnh báo lớn.
+
+\subsection{Đối chiếu theo từng tập}
+\begin{table}[!ht]\centering\caption{AUROC: đối chiếu với giá trị tham chiếu}\begin{tabular}{lrrr}\toprule Tập&Tác giả&Nhóm&Chênh lệch\\\midrule Prompt Inj.&0,7726&0,7168&-0,0558\\SST2&0,8049&0,7504&-0,0545\\SMS Spam&0,8019&0,7568&-0,0451\\\bottomrule\end{tabular}\end{table}
+Cả ba tập đều có AUROC thấp hơn giá trị tham chiếu, nhưng mức giảm không đồng nhất. SMS Spam có chênh lệch nhỏ nhất trong ba tập. AP của SMS Spam là 0,7394, nhỉnh hơn giá trị tham chiếu 0,7369; điều này không đủ để khẳng định bản triển khai tốt hơn vì số mẫu, tỷ lệ lớp sau lọc và cách tích phân đường PR có thể khác nhau. Việc so sánh nên được xem là đối chiếu mô tả thay vì kiểm định thống kê.
+
+\subsection{Độ bất định và khả năng tái lập}
+Với 25 mẫu dương và 25 mẫu âm, một mẫu thay đổi nhãn dự đoán làm TPR hoặc FPR thay đổi 0,04. Độ phân giải này cho thấy không nên diễn giải khác biệt vài phần trăm như một cải tiến chắc chắn. Để ước lượng độ bất định của AUROC và AP, có thể lấy mẫu lại phân tầng từ điểm từng mẫu và tính khoảng tin cậy. Nhóm chưa báo cáo khoảng tin cậy trong bảng hiện tại; việc bổ sung cần dựa trên điểm thực nghiệm từng mẫu chứ không phải tạo thêm quan sát độc lập bằng cách nhân bản dữ liệu.
+
+\subsection{Nguyễn Thị Diễm Anh}
+\begin{table}[ht]\centering\caption{Kết quả thành viên thứ nhất}\begin{tabular}{lrrr}\toprule Tập dữ liệu&N&AUROC&AP\\\midrule\rule{0pt}{15pt}&&&\\\rule{0pt}{15pt}&&&\\\rule{0pt}{15pt}&&&\\\bottomrule\end{tabular}\end{table}
+\FloatBarrier
+\section{Thảo luận và hướng nghiên cứu}
+Một bộ phát hiện dựa trên hành vi cần cân bằng giữa phát hiện tấn công và giữ nguyên trải nghiệm người dùng. FPR cao có thể dẫn đến từ chối nhiều yêu cầu hợp lệ. Thay vì tự động chặn mọi điểm cao, hệ thống có thể chuyển sang kiểm tra bổ sung, cách ly dữ liệu không tin cậy hoặc giới hạn quyền công cụ. Để kiểm tra khả năng khái quát, cần tách tập hiệu chỉnh ngưỡng và tập đánh giá, báo cáo khoảng tin cậy, kiểm tra ảnh hưởng của độ dài prompt và xác minh thành công tấn công. Cần đối chiếu sigmoid với softmax trên cùng mẫu, cùng tiền tố sinh và cùng tập vị trí che. Các thí nghiệm này giúp tách sai lệch do thuật toán khỏi sai lệch do backend.
+\section{Kết luận}
+UniGuardian đưa ra một cách nhìn thống nhất về phát hiện hành vi bị kích hoạt thông qua độ nhạy logit trước che từ. Cơ sở lý thuyết là phân tách loss có điều kiện; tín hiệu thực tế cần kiểm chứng bằng dữ liệu. Kết quả tái lập trên Apple Silicon cho thấy có thể triển khai phương pháp không cần huấn luyện, nhưng chi phí tính toán và tỷ lệ cảnh báo sai vẫn là vấn đề. Báo cáo chưa kết luận về toàn bộ sáu tập dữ liệu của nhóm khi phần thực nghiệm thứ nhất chưa được bổ sung.
+\begin{thebibliography}{9}
+\bibitem{paper} H. Lin, Y. Lao, T. Geng, T. Yu, W. Zhao, ``UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models,'' arXiv:2502.13141v2, 2026.
+\bibitem{onion} F. Qi et al., ``ONION: A Simple and Effective Defense Against Textual Backdoor Attacks,'' EMNLP, 2021.
+\bibitem{repo} UniGuardian, mã nguồn tác giả. \url{https://github.com/huawei-lin/UniGuardian}.
+\bibitem{group} UniGuardian-Reproduction, kho mã nguồn nhóm. \url{https://github.com/linhneu/UniGuardian-Reproduction}.
+\end{thebibliography}
+\end{document}
