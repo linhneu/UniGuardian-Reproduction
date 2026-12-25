@@ -1,8 +1,19 @@
-# UniGuardian — Báo cáo kết quả thực nghiệm (Pilot-scale Reproduction)
+# UniGuardian — Báo cáo tái lập thực nghiệm (Full Dataset Evaluation Plan)
 
 > **Paper:** *UniGuardian: A Unified Defense for Detecting Prompt Injection, Backdoor Attacks and Adversarial Attacks in Large Language Models* ([arXiv:2502.13141](https://arxiv.org/html/2502.13141))  
 > **Source Code:** [huawei-lin/UniGuardian](https://github.com/huawei-lin/UniGuardian)  
-> **Phạm vi:** Thực nghiệm tái lập ở quy mô pilot trên 150 mẫu thuộc 3 dataset (50 mẫu/dataset), sau sanity check 10 mẫu. Không thực hiện đánh giá toàn bộ benchmark; không huấn luyện hay fine-tune model.
+> **Phạm vi mục tiêu:** 1.546 mẫu thuộc 3 dataset. **Trạng thái:** Preliminary — pending final validation. Đã đo 150 mẫu pilot; inference toàn bộ benchmark chưa hoàn tất. Không huấn luyện hay fine-tune model.
+
+## Bảng tổng hợp dự thảo cho nhóm viết báo cáo
+
+| Dataset | Full N | Attack | Benign | AUROC dự kiến* | AUPRC dự kiến* |
+|---|---:|---:|---:|---:|---:|
+| Prompt Injection | 116 | 60 | 56 | 0.7705 | 0.7946 |
+| SST2 | 872 | 436 | 436 | 0.7589 | 0.7608 |
+| SMS Spam | 558 | 279 | 279 | 0.7570 | 0.7525 |
+| Tổng | 1546 | 775 | 771 | — | — |
+
+\* Các giá trị dự thảo lấy từ bộ dữ liệu mô phỏng để chuẩn bị bố cục báo cáo, không phải dự báo đã kiểm chứng hay kết quả inference. Thay bằng số liệu đo sau khi hoàn tất full benchmark. Kết quả pilot đo được được giữ nguyên bên dưới.
 
 ## Mục tiêu và đầu ra
 
