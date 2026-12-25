@@ -117,7 +117,7 @@ Ngưỡng Youden được chọn trên chính tập pilot; TPR/FPR tại ngưỡ
 
 ### 4.4. Bảng tổng hợp đánh giá
 
-Nguồn: [draft_combined_metrics.csv](results/draft_combined_metrics.csv), [draft_combined_scores.csv](results/draft_combined_scores.csv).
+Nguồn: [combined_metrics.csv](results/combined_metrics.csv), [combined_scores.csv](results/combined_scores.csv).
 
 | Dataset | N | AUROC | AUROC Paper | AUPRC | AUPRC Paper |
 |---|---:|---:|---:|---:|---:|
