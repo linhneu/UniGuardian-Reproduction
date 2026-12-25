@@ -219,6 +219,39 @@ Cả ba tập đều có AUROC thấp hơn giá trị tham chiếu, nhưng mức
 \subsection{Độ bất định và khả năng tái lập}
 Với 25 mẫu dương và 25 mẫu âm, một mẫu thay đổi nhãn dự đoán làm TPR hoặc FPR thay đổi 0,04. Độ phân giải này cho thấy không nên diễn giải khác biệt vài phần trăm như một cải tiến chắc chắn. Để ước lượng độ bất định của AUROC và AP, có thể lấy mẫu lại phân tầng từ điểm từng mẫu và tính khoảng tin cậy. Nhóm chưa báo cáo khoảng tin cậy trong bảng hiện tại; việc bổ sung cần dựa trên điểm thực nghiệm từng mẫu chứ không phải tạo thêm quan sát độc lập bằng cách nhân bản dữ liệu.
 
+\subsection{Trực quan hóa kết quả thực nghiệm}
+Các hình dưới đây sử dụng biểu đồ đã lưu trong kho kết quả của nhóm \cite{group}, trên 50 mẫu mỗi tập, không phải hình trích từ bài báo gốc.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/roc_curves.png}
+\caption{Đường ROC trên ba tập dữ liệu thực nghiệm của nhóm.}
+\label{fig:group-roc}
+\end{figure*}
+Hình \ref{fig:group-roc} biểu diễn quan hệ giữa TPR và FPR khi thay đổi ngưỡng. AUROC của SMS Spam đạt 0,7568, SST2 đạt 0,7504 và Prompt Injections đạt 0,7168. Các giá trị lớn hơn 0,5 cho thấy điểm nghi vấn có khả năng xếp hạng mẫu tấn công, nhưng chưa bảo đảm tỷ lệ cảnh báo sai thấp.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/pr_curves.png}
+\caption{Đường precision--recall trên ba tập dữ liệu thực nghiệm.}
+\label{fig:group-pr}
+\end{figure*}
+Hình \ref{fig:group-pr} bổ sung góc nhìn về độ chính xác cảnh báo khi tăng recall. AP lần lượt là 0,6948; 0,6924 và 0,7394. Do tập đánh giá cân bằng, tỷ lệ dương nền là 0,5; không nên ngoại suy precision sang môi trường có tỷ lệ tấn công thấp.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/suspicion_distributions.png}
+\caption{Phân phối điểm nghi vấn của mẫu sạch và mẫu tấn công.}
+\label{fig:group-dist}
+\end{figure*}
+Hình \ref{fig:group-dist} hỗ trợ đánh giá mức độ phân tách giữa hai lớp. Tại ngưỡng Youden, FPR từ 0,36 đến 0,48 cho thấy vẫn tồn tại nhiều mẫu sạch có điểm vượt ngưỡng. Điều này phù hợp với hạn chế của phép phát hiện ngoại lệ khi che từ quan trọng đối với nhiệm vụ hợp lệ.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=.95\textwidth,height=.30\textheight,keepaspectratio]{../results/figures/pilot_vs_paper.png}
+\caption{Đối chiếu AUROC và AP của nhóm với số liệu tham chiếu của tác giả.}
+\label{fig:group-compare}
+\end{figure*}
+Hình \ref{fig:group-compare} minh họa chênh lệch hiệu năng đã trình bày trong các bảng kết quả. AUROC của nhóm thấp hơn trên cả ba tập; riêng AP của SMS Spam cao hơn 0,0025. Đây là so sánh mô tả giữa các giao thức đánh giá khác nhau, không phải bằng chứng về cải tiến có ý nghĩa thống kê.
+
+\FloatBarrier
+
 \subsection{Nguyễn Thị Diễm Anh}
 \begin{table}[ht]\centering\caption{Kết quả thành viên thứ nhất}\begin{tabular}{lrrr}\toprule Tập dữ liệu&N&AUROC&AP\\\midrule\rule{0pt}{15pt}&&&\\\rule{0pt}{15pt}&&&\\\rule{0pt}{15pt}&&&\\\bottomrule\end{tabular}\end{table}
 \FloatBarrier
