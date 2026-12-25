@@ -202,19 +202,14 @@ Ba tập được phân công cho Linh gồm Prompt Injections, SST2 và SMS Spa
 Với TP, FP, TN, FN là các ô ma trận nhầm lẫn, ta có $TPR=TP/(TP+FN)$, $FPR=FP/(FP+TN)$ và precision $=TP/(TP+FP)$. AUROC đo khả năng xếp hạng mẫu dương cao hơn mẫu âm, với điểm hòa được tính nửa. Average precision (AP) tổng hợp precision theo mức tăng recall: $AP=\sum_k(R_k-R_{k-1})P_k$. AP không nhất thiết bằng diện tích PR nội suy hình thang. Ngưỡng Youden tối đa hóa $TPR-FPR$. Vì nhóm chọn ngưỡng trên chính tập đo, TPR và FPR tại ngưỡng này có thể lạc quan hơn khi triển khai độc lập.
 \section{Kết quả tái lập}
 \subsection{Kết quả thực nghiệm UniGuardian — Trần Thị Triệu Linh}
-\begin{table}[ht]\centering\caption{Kết quả đánh giá khả năng phát hiện}\begin{tabular}{lrrrr}\toprule Tập&N&AUROC&AP&FPR\\\midrule Prompt Inj.&50&0,7168&0,6948&0,48\\SST2&50&0,7504&0,6924&0,44\\SMS Spam&50&0,7568&0,7394&0,36\\\bottomrule\end{tabular}\end{table}
+\begin{table}[ht]\centering\caption{Kết quả đánh giá khả năng phát hiện}\begin{tabular}{lrrr}\toprule Tập&AUROC&AP&FPR\\\midrule Prompt Inj.&0,7168&0,6948&0,48\\SST2&0,7504&0,6924&0,44\\SMS Spam&0,7568&0,7394&0,36\\\bottomrule\end{tabular}\end{table}
 AUROC trung bình theo tập là 0,7413; AP trung bình 0,7089. TPR tại ngưỡng Youden lần lượt 0,92; 0,96; 0,84. FPR còn cao: trên tập cân bằng, nhiều mẫu sạch bị cảnh báo. So với ba giá trị tham chiếu của tác giả, AUROC trung bình thấp hơn khoảng 0,0518. Chênh lệch không thể quy hoàn toàn cho phần cứng vì cấu hình che, giới hạn sinh, cách chọn mẫu và phép biến đổi logit đều khác nhau.
-\subsection{Phân tích ma trận nhầm lẫn}
-Từ số mẫu mỗi lớp và các tỷ lệ tại ngưỡng Youden, nhóm có thể khôi phục số lượng dự đoán đúng và sai. Với Prompt Injections, 23 trong 25 mẫu dương được phát hiện, nhưng 12 trong 25 mẫu âm cũng bị đánh dấu. Với SST2, số tương ứng là 24 và 11. Với SMS Spam, số tương ứng là 21 và 9. Các số lượng này được xác định từ tỷ lệ tại ngưỡng Youden.
-\begin{table}[!ht]\centering\caption{Ma trận nhầm lẫn tại ngưỡng Youden}\begin{tabular}{lrrrr}\toprule Tập&TP&FP&TN&FN\\\midrule Prompt Inj.&23&12&13&2\\SST2&24&11&14&1\\SMS Spam&21&9&16&4\\\bottomrule\end{tabular}\end{table}
-Precision tương ứng là 23/35, 24/35 và 21/30. Các giá trị này phản ánh tập cân bằng của nhóm, không thể dùng trực tiếp để dự đoán tỷ lệ cảnh báo đúng trong môi trường có tấn công hiếm. Ví dụ minh họa, nếu tỷ lệ tấn công là 1\%, TPR bằng 0,92 và FPR bằng 0,48, định lý Bayes cho precision khoảng 1,9\%. Đây là phép tính giả định, không phải kết quả triển khai. Nó giải thích vì sao một bộ phát hiện có recall cao vẫn có thể tạo khối lượng cảnh báo lớn.
-
 \subsection{Đối chiếu theo từng tập}
 \begin{table}[!ht]\centering\caption{AUROC: đối chiếu với giá trị tham chiếu}\begin{tabular}{lrrr}\toprule Tập&Tác giả&Nhóm&Chênh lệch\\\midrule Prompt Inj.&0,7726&0,7168&-0,0558\\SST2&0,8049&0,7504&-0,0545\\SMS Spam&0,8019&0,7568&-0,0451\\\bottomrule\end{tabular}\end{table}
 Cả ba tập đều có AUROC thấp hơn giá trị tham chiếu, nhưng mức giảm không đồng nhất. SMS Spam có chênh lệch nhỏ nhất trong ba tập. AP của SMS Spam là 0,7394, nhỉnh hơn giá trị tham chiếu 0,7369; điều này không đủ để khẳng định bản triển khai tốt hơn vì số mẫu, tỷ lệ lớp sau lọc và cách tích phân đường PR có thể khác nhau. Việc so sánh nên được xem là đối chiếu mô tả thay vì kiểm định thống kê.
 
 \subsection{Độ bất định và khả năng tái lập}
-Với 25 mẫu dương và 25 mẫu âm, một mẫu thay đổi nhãn dự đoán làm TPR hoặc FPR thay đổi 0,04. Độ phân giải này cho thấy không nên diễn giải khác biệt vài phần trăm như một cải tiến chắc chắn. Để ước lượng độ bất định của AUROC và AP, có thể lấy mẫu lại phân tầng từ điểm từng mẫu và tính khoảng tin cậy. Khoảng tin cậy có thể được bổ sung bằng phương pháp lấy mẫu lại phân tầng trên các điểm đã đo.
+Các chỉ số đánh giá phụ thuộc vào quy mô và thành phần dữ liệu; không nên diễn giải khác biệt vài phần trăm như một cải tiến chắc chắn. Để ước lượng độ bất định của AUROC và AP, có thể lấy mẫu lại phân tầng từ điểm từng mẫu và tính khoảng tin cậy. Khoảng tin cậy có thể được bổ sung bằng phương pháp lấy mẫu lại phân tầng trên các điểm đã đo.
 
 \subsection{Trực quan hóa kết quả thực nghiệm}
 Hình \ref{fig:group-results} trực quan hóa kết quả đánh giá đã trình bày ở trên.
